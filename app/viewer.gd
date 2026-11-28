@@ -44,6 +44,7 @@ class LoadingArtwork extends TextureRect:
 		stretch_mode = STRETCH_SCALE if compact else STRETCH_KEEP_ASPECT_CENTERED
 		if compact:
 			custom_minimum_size = Vector2(90, 90)
+			size_flags_vertical = SIZE_SHRINK_CENTER
 			var image := ART.get_image()
 			var half_size := Vector2i(ART.get_size() * 0.5)
 			image.resize(half_size.x, half_size.y, Image.INTERPOLATE_LANCZOS)
