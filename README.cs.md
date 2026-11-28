@@ -26,7 +26,7 @@ Pro aktualizaci ve Windows stáhni a spusť novější instalátor. Rozpozná re
 
 ## První kroky
 
-Od verze 1.5.2 zobrazí záložka **ⓘ** vedle osvětlení údaje o výběru ve stromu scény. **Ctrl+T** otevře terminál prohlížeče. Seznam příkazů vrátí `help`. [Tutoriál](docs/tutorial.cs.md) pokrývá terminál v aplikaci i dávkové úlohy.
+Od verze 1.5.2 zobrazí záložka **ⓘ** vedle osvětlení údaje o výběru ve stromu scény. **Ctrl+T** otevře terminál prohlížeče. Seznam příkazů vrátí `help`. [Tutoriál](docs/tutorial.cs.md) · [Návod pro AI a PowerShell](docs/ai-powershell.cs.md)
 
 V nabídce **Nápověda → Průvodce krok za krokem** je šest lekcí. Nabídky **Pohled**, **Animace** a **Model** zpřístupňují ovládání. Nastavení přehrávání, materiálů, osvětlení, zobrazení a editace najdeš vpravo v inspektoru. Vlevo je strom scény s viditelností sítí a výběrem materiálů, kostry a klipů. Časová osa dole obsahuje krok zpět, přehrávání, krok vpřed, rychlost a smyčku.
 
