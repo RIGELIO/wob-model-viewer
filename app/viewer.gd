@@ -383,10 +383,12 @@ var _windowed_mode := Window.MODE_WINDOWED
 var _loading_mask: ColorRect
 var _loading_title: Label
 var _loading_name: Label
-var _blend_step: Label
+var _loading_step: Label
+var _loading_bar: ProgressBar
+var _loading_importer: Stage.Materials
 var _blend_log: Label
-var _blend_started := 0
-var _blend_refresh_at := 0
+var _loading_started := 0
+var _loading_refresh_at := 0
 var _workers: Array[Thread]
 var _loading := false
 var _texture_cache := Stage.Materials.TextureCache.new()
@@ -1280,13 +1282,20 @@ func _make_loading_mask() -> void:
 	_loading_name = _label(text, "", 13, MUTED)
 	_loading_name.custom_minimum_size.x = 215
 	_loading_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_blend_step = _label(text, "", 13, WHITE)
-	_blend_step.custom_minimum_size.x = 335
-	_blend_step.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_loading_step = _label(text, "", 13, WHITE)
+	_loading_step.custom_minimum_size.x = 335
+	_loading_step.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_loading_bar = ProgressBar.new()
+	_loading_bar.show_percentage = false
+	_loading_bar.custom_minimum_size.y = 5
+	_loading_bar.add_theme_stylebox_override("background", _box(Color("#363330"), BORDER, 3, 0))
+	_loading_bar.add_theme_stylebox_override("fill", _box(GOLD, GOLD, 3, 0))
+	_loading_bar.hide()
+	text.add_child(_loading_bar)
 	_blend_log = _label(text, "", 12, MUTED)
 	_blend_log.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_blend_log.mouse_filter = Control.MOUSE_FILTER_PASS
-	_blend_step.hide()
+	_loading_step.hide()
 	_blend_log.hide()
 	_blender_cancel = _button(text, "Zrušit převod", _cancel_blend)
 	_blender_cancel.hide()
@@ -1322,7 +1331,9 @@ func _paint_loading() -> void:
 
 
 func _finish_loading() -> void:
-	_blend_step.hide()
+	_loading_importer = null
+	_loading_bar.hide()
+	_loading_step.hide()
 	_blend_log.hide()
 	_blender_cancel.hide()
 	_loading_mask.hide()
@@ -1351,17 +1362,38 @@ func _cancel_blend() -> void:
 			_blender_cancel.disabled = true
 
 
-func _refresh_blend_progress() -> void:
+func _refresh_loading_progress(force := false) -> void:
 	var now := Time.get_ticks_msec()
-	if now < _blend_refresh_at:
+	if not force and now < _loading_refresh_at:
 		return
-	_blend_refresh_at = now + 250
-	var progress := _active_blend.conversion_progress()
-	var elapsed := int((now - _blend_started) / 1000.0)
+	_loading_refresh_at = now + 250
+	var elapsed := int((now - _loading_started) / 1000.0)
 	var clock := "%02d:%02d" % [int(elapsed / 60.0), elapsed % 60]
+	if _active_blend:
+		_loading_bar.indeterminate = true
+		_refresh_blend_progress(clock)
+		return
+	var progress := _loading_importer.load_progress()
+	var labels := ["Otevírám soubor", "Hledám materiály", "Načítám geometrii a animace",
+		"Načítám textury", "Hledám varianty LOD", "Sestavuji 3D scénu", "Připravuji pohled a statistiky"]
+	var detail := tr(labels[progress.phase])
+	var fraction: float = progress.fraction
+	_loading_bar.indeterminate = fraction < 0.0
+	if fraction >= 0.0:
+		var percent := clampi(int(fraction * 100.0), 0, 100)
+		_loading_bar.value = percent
+		_loading_step.text = tr("%s · %d %% · %s") % [detail, percent, clock]
+	else:
+		_loading_step.text = tr("%s · %s") % [detail, clock]
+	_loading_step.tooltip_text = _loading_step.text
+
+
+func _refresh_blend_progress(clock: String) -> void:
+	var progress := _active_blend.conversion_progress()
 	var steps := [tr("Blender otevírá .blend"), tr("Blender vytváří dočasný GLB"), tr("Viewer načítá náhled GLB")]
 	var step: int = progress.phase
-	_blend_step.text = tr("Krok %d ze 3 · %s · %s") % [step + 1, steps[step], clock]
+	_loading_step.text = tr("Krok %d ze 3 · %s · %s") % [step + 1, steps[step], clock]
+	_loading_step.tooltip_text = _loading_step.text
 	var detail: String = progress.detail
 	if progress.cancelled:
 		detail = tr("Zastavuji převod…")
@@ -2629,15 +2661,16 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 	if not _begin_loading(path.get_file(), path, label):
 		return false
 	var load_started := Time.get_ticks_msec()
+	_loading_started = load_started
+	_loading_importer = importer
+	_loading_step.show()
+	_loading_bar.show()
 	if importer is BlendMaterials:
 		_active_blend = importer
-		_blend_started = load_started
-		_blend_refresh_at = 0
-		_refresh_blend_progress()
-		_blend_step.show()
 		_blend_log.show()
 		_blender_cancel.disabled = false
 		_blender_cancel.show()
+	_refresh_loading_progress(true)
 	importer.texture_directory = texture_directory
 	importer.texture_cache = _texture_cache
 	var loaded: Variant = await _run_worker(_prepare_model.bind(importer, path, manifest, not keep_lod_family))
@@ -2645,17 +2678,24 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 	if importer is BlendMaterials:
 		if loaded is Dictionary and loaded.error.is_empty() and not importer.conversion_cancelled() \
 				and DisplayServer.get_name() != "headless":
-			_blend_refresh_at = 0
-			_refresh_blend_progress()
+			_refresh_loading_progress(true)
 			await _paint_loading()
 		_active_blend = null
+		_blender_cancel.hide()
+		_blend_log.hide()
 		if importer.conversion_cancelled():
 			_finish_loading()
 			_feedback("Převod Blenderu zrušen.")
 			return false
 	var error := tr("Načítání se nepodařilo spustit.")
 	if loaded is Dictionary:
-		error = stage.apply_prepared_model(loaded.model) if loaded.error.is_empty() else loaded.error
+		error = loaded.error
+		if error.is_empty():
+			importer.report_load(Stage.Materials.LoadPhase.SCENE)
+			_refresh_loading_progress(true)
+			if DisplayServer.get_name() != "headless":
+				await _paint_loading()
+			error = stage.apply_prepared_model(loaded.model)
 	if not error.is_empty():
 		_finish_loading()
 		var details := PackedStringArray([path.get_file()])
@@ -2663,6 +2703,10 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 			details.append(importer.blender_log.right(2500).strip_edges())
 		_feedback(error, true, details)
 		return false
+	importer.report_load(Stage.Materials.LoadPhase.VIEW)
+	_refresh_loading_progress(true)
+	if DisplayServer.get_name() != "headless":
+		await _paint_loading()
 	if path != _path and not keep_lod_family:
 		_detail_points.replace([])
 	_path = path
@@ -2701,6 +2745,7 @@ static func _prepare_model(pending: Stage.Materials, path: String, manifest: Ref
 	var error := pending.prepare_model(path, manifest)
 	var lods: Array[Dictionary]
 	if error.is_empty() and scan_lods:
+		pending.report_load(Stage.Materials.LoadPhase.LODS)
 		var vehicle: RefCounted = pending.vehicle
 		var state := pending.vehicle_state
 		lods = LodCatalog.from_manifest(vehicle.states[state]) if vehicle and not state.is_empty() else LodCatalog.discover(path)
@@ -3192,8 +3237,8 @@ func _set_animation_speed(value: Variant) -> void:
 func _process(_delta: float) -> void:
 	if not stage:
 		return
-	if _active_blend:
-		_refresh_blend_progress()
+	if _loading_importer:
+		_refresh_loading_progress()
 	if _sky_picker.selected == Stage.CYCLE_SKY_MODE:
 		_refresh_cycle_clock()
 	if not stage.animation_player:

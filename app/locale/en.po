@@ -1314,3 +1314,24 @@ msgstr "This part could not be separated using the model's mesh and material nam
 
 msgid "Bod uložen v relaci. Ulož relaci pro zachování komentáře."
 msgstr "Point added to the session. Save the session to keep the comment."
+
+msgid "Otevírám soubor"
+msgstr "Opening file"
+
+msgid "Hledám materiály"
+msgstr "Looking up materials"
+
+msgid "Načítám geometrii a animace"
+msgstr "Reading geometry and animations"
+
+msgid "Načítám textury"
+msgstr "Loading textures"
+
+msgid "Hledám varianty LOD"
+msgstr "Finding LOD variants"
+
+msgid "Sestavuji 3D scénu"
+msgstr "Building the 3D scene"
+
+msgid "Připravuji pohled a statistiky"
+msgstr "Preparing the viewport and statistics"

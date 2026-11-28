@@ -16,6 +16,12 @@ Setup displays the installation terms and MIT license. Updates and uninstall pro
 
 To update on Windows, download and run the newer setup. It detects the registered installation, shows its version and updates the existing folder with your settings intact. Running the same version again reinstalls it in place. To update a portable copy in a different folder, extract the new portable ZIP. On Linux, install the newer DEB through the package manager to upgrade the installed package.
 
+## Model loading and review
+
+- Model imports show the current operation and elapsed time. OBJ and STL display a percentage while geometry can be counted. Other phases use a moving bar. Blender keeps its live conversion messages and cancel action.
+- Add a point or drag an area in the Scene tree, give it a name, and leave a comment. Select it to return to the saved view and animation frame. Save the session as `.wobview` to keep your marks.
+- The right panel uses six icon tabs with localized tooltips. Head can isolate named eyes, mouth and teeth surfaces and show existing bones through the mesh.
+
 ## Preview a Blender file
 
 Drop a .blend file into the window or choose **File → Open…**. Viewer uses local Blender from PATH or a standard Windows installation. Set a custom path with **File → Blender executable…**. Blender converts the active scene to a temporary GLB and leaves the source file intact. **Cancel conversion** keeps the model currently open in the viewer.

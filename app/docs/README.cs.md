@@ -16,6 +16,12 @@ Instalátor před instalací zobrazí podmínky a licenci MIT. Při aktualizaci 
 
 Pro aktualizaci ve Windows stáhni a spusť novější instalátor. Rozpozná registrovanou instalaci, ukáže nalezenou verzi a aktualizuje stávající složku se zachováním nastavení. Spuštění stejné verze ji přeinstaluje do stejného umístění. Přenosná kopie v jiné složce se aktualizuje samostatně rozbalením nového ZIPu. V Linuxu aktualizuje stávající instalaci novější balíček DEB přes správce balíčků.
 
+## Načítání a kontrola modelu
+
+- Při načítání modelu vidíš aktuální krok a uplynulý čas. OBJ a STL zobrazují procenta při zpracování geometrie. Ostatní fáze ukazuje pohyblivý pruh. Převod Blenderu má průběžné zprávy a lze ho zrušit.
+- Ve stromu Scéna přidej bod nebo tažením vyznač oblast, pojmenuj ji a připoj komentář. Výběrem se vrátíš k uloženému pohledu a snímku animace. Značky se ukládají v relaci `.wobview`.
+- Pravý panel má šest ikonových záložek s českými a anglickými popisky. Záložka Hlava umí izolovat pojmenované plochy očí, úst nebo zubů a zobrazit existující kosti skrz síť.
+
 ## Náhled souboru Blenderu
 
 Přetáhni soubor .blend do okna nebo ho otevři přes **Soubor → Otevřít…**. Viewer použije místní Blender z PATH nebo z běžné instalace ve Windows. Vlastní umístění nastav přes **Soubor → Umístění Blenderu…**. Převádí se aktivní scéna do dočasného GLB. Tlačítko **Zrušit převod** zachová aktuálně prohlížený model. Původní soubor zůstane beze změny.
