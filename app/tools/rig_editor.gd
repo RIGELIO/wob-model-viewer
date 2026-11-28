@@ -156,7 +156,7 @@ func edit_key(bone: String, time: float, degrees: Vector3) -> bool:
 
 func motion_time() -> float:
 	var length := motion_length()
-	return minf(float(roundi(motion_phase * length * RigClip.FPS)) / RigClip.FPS, length)
+	return RigClip.snap_time(motion_phase * length, length)
 
 
 func refresh_keys() -> void:
@@ -376,10 +376,12 @@ func step_motion_frame(direction: int) -> void:
 	if motion == Motion.TEST_POSE or direction == 0:
 		return
 	motion_playing = false
-	var frames := motion_length() * 30.0
-	var position := motion_phase * frames
-	var target := floorf(position + 0.000001) + 1.0 if direction > 0 else ceilf(position - 0.000001) - 1.0
-	seek_motion(target / frames)
+	var length := motion_length()
+	if length <= 0.0:
+		return
+	var position := motion_phase * length * RigClip.FPS
+	var target := floori(position + 0.000001) + 1 if direction > 0 else ceili(position - 0.000001) - 1
+	seek_motion(RigClip.frame_time(target, length) / length)
 
 
 func set_pose_axis(index: int) -> void:

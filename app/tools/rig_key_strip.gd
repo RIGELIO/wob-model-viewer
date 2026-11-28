@@ -35,11 +35,15 @@ func _gui_input(event: InputEvent) -> void:
 		_drag_index = -1
 		_drag_clip = editor.active_clip
 		editor.motion_playing = false
+		var nearest := 6.0
 		for index in range(clip.keys.size()):
 			var key: Dictionary = clip.keys[index]
-			if key.bone == editor.selection_label() and absf(_x(key.time, clip.duration) - event.position.x) <= 6.0:
+			if key.bone != editor.selection_label():
+				continue
+			var distance := absf(_x(key.time, clip.duration) - event.position.x)
+			if distance <= nearest:
 				_drag_index = index
-				break
+				nearest = distance
 		_drag_time = time
 		if _drag_index < 0:
 			editor.seek_motion(time / clip.duration)
@@ -80,7 +84,7 @@ func _draw() -> void:
 
 func _time(x: float, duration: float) -> float:
 	var seconds := clampf((x - 7.0) / maxf(1.0, size.x - 14.0), 0.0, 1.0) * duration
-	return minf(float(roundi(seconds * RigClip.FPS)) / RigClip.FPS, duration)
+	return RigClip.snap_time(seconds, duration)
 
 
 func _x(seconds: float, duration: float) -> float:

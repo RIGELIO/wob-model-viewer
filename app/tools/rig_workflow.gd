@@ -109,7 +109,7 @@ func setup(target: Control, rig: RigEditor) -> void:
 func refresh() -> void:
 	var ready: bool = editor.has_skin_preview()
 	visible = ready and not editor.weight_mode
-	if not ready:
+	if not ready or editor.weight_mode:
 		_cancel_request()
 	for index in range(PRESETS.size()):
 		_preset.set_item_disabled(index, not editor.supports_clip_base(RigClip.BASES[index]))
@@ -248,7 +248,10 @@ func _make_ai_controls(panel: VBoxContainer) -> void:
 	_role = OptionButton.new()
 	for role: Dictionary in ROLES:
 		_role.add_item(tr(role.name))
-	_role.item_selected.connect(func(_index: int): _refresh_ai_controls())
+	_role.item_selected.connect(func(_index: int):
+		_cancel_request()
+		_refresh_ai_controls()
+	)
 	panel.add_child(_role)
 	_role_summary = _ai_label(panel, "")
 	_prompt_text = TextEdit.new()
@@ -261,8 +264,7 @@ func _make_ai_controls(panel: VBoxContainer) -> void:
 	_include_clip.text = "Povolit použití vybraného klipu"
 	_include_clip.toggled.connect(func(enabled: bool):
 		_approved_clip = editor.active_clip if enabled else -1
-		if not enabled:
-			_cancel_request()
+		_cancel_request()
 		_refresh_ai_controls()
 	)
 	panel.add_child(_include_clip)
@@ -274,12 +276,6 @@ func _make_ai_controls(panel: VBoxContainer) -> void:
 		viewer._animation_tools._dispatch(viewer._animation_tools.Action.RIG)
 	)
 	_ai_status = _ai_label(panel, "")
-	_request = HTTPRequest.new()
-	_request.max_redirects = 0
-	_request.timeout = 120.0
-	_request.body_size_limit = RigClip.MAX_BYTES
-	_request.request_completed.connect(_receive_motion)
-	add_child(_request)
 
 
 func _ai_label(panel: VBoxContainer, message: String) -> Label:
@@ -348,9 +344,16 @@ func _generate(prompt: String) -> void:
 	var data := {"model": LOCAL_MODEL, "stream": false, "think": false, "format": schema,
 		"options": {"temperature": 0.15, "num_predict": 2400, "num_ctx": 8192},
 		"messages": [{"role": "system", "content": instructions}, {"role": "user", "content": JSON.stringify(brief)}]}
+	var request := HTTPRequest.new()
+	request.max_redirects = 0
+	request.timeout = 120.0
+	request.body_size_limit = RigClip.MAX_BYTES
+	request.request_completed.connect(_receive_motion.bind(request), CONNECT_ONE_SHOT)
+	_request = request
 	_pending_preview = _preview_id()
 	_pending_rig = bones
-	if _request.request(LOCAL_API, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(data)) != OK:
+	add_child(request)
+	if request.request(LOCAL_API, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(data)) != OK:
 		_cancel_request()
 		_refresh_ai_controls()
 		viewer._feedback(tr("Nelze se spojit s místní Ollamou."), true)
@@ -358,11 +361,13 @@ func _generate(prompt: String) -> void:
 	_refresh_ai_controls()
 
 
-func _receive_motion(result: int, code: int, _headers: PackedStringArray, bytes: PackedByteArray) -> void:
+func _receive_motion(result: int, code: int, _headers: PackedStringArray, bytes: PackedByteArray,
+		request: HTTPRequest) -> void:
+	if request != _request:
+		return
 	var applicable: bool = _pending_preview != 0 and _pending_preview == _preview_id() \
-		and _ai.button_pressed and _pending_rig == editor.joint_names()
-	_pending_preview = 0
-	_pending_rig = PackedStringArray()
+		and _ai.button_pressed and not editor.weight_mode and _pending_rig == editor.joint_names()
+	_cancel_request()
 	_refresh_ai_controls()
 	if not applicable:
 		return
@@ -382,10 +387,13 @@ func _receive_motion(result: int, code: int, _headers: PackedStringArray, bytes:
 
 
 func _cancel_request() -> void:
-	if _pending_preview != 0:
-		_request.cancel_request()
-		_pending_preview = 0
-		_pending_rig = PackedStringArray()
+	var request := _request
+	_request = null
+	_pending_preview = 0
+	_pending_rig = PackedStringArray()
+	if is_instance_valid(request):
+		request.cancel_request()
+		request.queue_free()
 
 
 func _preview_id() -> int:

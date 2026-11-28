@@ -3,7 +3,6 @@ extends RefCounted
 
 const RigClip = preload("res://tools/rig_clip.gd")
 const RigMotion = preload("res://tools/rig_motion.gd")
-const MOTION_FPS := 30
 
 
 static func save(preview: Node3D, path: String, source_path: String,
@@ -148,10 +147,13 @@ static func _add_motion(snapshot: Node3D, authored: Array[Dictionary]) -> bool:
 				return false
 			var length: float = authored_clip.duration
 			var tracks := RigClip.prepare(authored_clip)
-			var name: String = authored_clip.name
+			var base_name: String = authored_clip.name.replace("/", "_").replace(":", "_").replace(",", "_").replace("[", "_")
+			if base_name == "RESET":
+				base_name = "RESET_clip"
+			var name := base_name
 			var suffix := 2
 			while library.has_animation(name):
-				name = "%s_%d" % [authored_clip.name, suffix]
+				name = "%s_%d" % [base_name, suffix]
 				suffix += 1
 			if library.add_animation(name, _sample_motion(rig, length, authored_clip.loop,
 					func(phase: float): RigClip.apply(rig, profile, authored_clip, tracks, phase * length))) != OK:
@@ -180,11 +182,10 @@ static func _sample_motion(rig: Skeleton3D, duration: float, looped: bool, sampl
 			var translation := clip.add_track(Animation.TYPE_POSITION_3D)
 			clip.track_set_path(translation, target)
 			translations[bone] = translation
-	var steps := ceili(clip.length * MOTION_FPS)
+	var steps := RigClip.frame_count(clip.length)
 	for index in range(steps + 1):
-		var phase := float(index) / steps
-		var seconds := clip.length * phase
-		sample_pose.call(phase)
+		var seconds := RigClip.frame_time(index, clip.length)
+		sample_pose.call(seconds / clip.length)
 		for bone in range(rotations.size()):
 			clip.rotation_track_insert_key(rotations[bone], seconds, rig.get_bone_pose_rotation(bone))
 		for root: int in translations:

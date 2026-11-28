@@ -1218,3 +1218,9 @@ msgstr "Blender did not complete the scene conversion to GLB."
 
 msgid "Blender · %s"
 msgstr "Blender · %s"
+
+msgid "Zrušit převod"
+msgstr "Cancel conversion"
+
+msgid "Převod Blenderu zrušen."
+msgstr "Blender conversion cancelled."

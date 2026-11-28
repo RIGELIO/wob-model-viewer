@@ -24,7 +24,7 @@ static func validate(data: Variant, bones: PackedStringArray) -> Dictionary:
 	var looped: Variant = data.get("loop")
 	var keys: Variant = data.get("keys")
 	if not clip_name is String or clip_name.strip_edges().is_empty() or clip_name.length() > 64 \
-			or not clip_name.validate_node_name() == clip_name or clip_name.contains("/") or clip_name.contains("\\") \
+			or clip_name.validate_node_name() != clip_name or clip_name.contains("/") or clip_name.contains("\\") \
 			or not base in BASES or not _number(duration) or duration < 1.0 / FPS or duration > 30.0 \
 			or not looped is bool or not keys is Array or keys.size() > MAX_KEYS:
 		return {}
@@ -40,12 +40,12 @@ static func validate(data: Variant, bones: PackedStringArray) -> Dictionary:
 				or not angles is Array or angles.size() != 3 \
 				or not angles.all(func(value: Variant): return _number(value) and absf(value) <= 180.0):
 			return {}
-		var frame := roundi(time * FPS)
+		var frame := frame_index(time, duration)
 		var identity := Vector2i(bones.find(bone), frame)
 		if seen.has(identity):
 			return {}
 		seen[identity] = true
-		result.keys.append({"bone": bone, "time": minf(float(frame) / FPS, duration),
+		result.keys.append({"bone": bone, "time": frame_time(frame, duration),
 			"degrees": angles.duplicate()})
 	return result
 
@@ -64,7 +64,9 @@ static func prepare(clip: Dictionary) -> Dictionary:
 
 
 static func set_key(clip: Dictionary, bone: String, time: float, degrees: Vector3) -> bool:
-	var key := {"bone": bone, "time": time, "degrees": [degrees.x, degrees.y, degrees.z]}
+	if not is_finite(time) or not degrees.is_finite():
+		return false
+	var key := {"bone": bone, "time": snap_time(time, clip.duration), "degrees": [degrees.x, degrees.y, degrees.z]}
 	var index := find_key(clip, bone, time)
 	if index >= 0:
 		clip.keys[index] = key
@@ -76,12 +78,35 @@ static func set_key(clip: Dictionary, bone: String, time: float, degrees: Vector
 
 
 static func find_key(clip: Dictionary, bone: String, time: float) -> int:
-	var frame := roundi(time * FPS)
+	var frame := frame_index(time, clip.duration)
 	for index in range(clip.keys.size()):
 		var key: Dictionary = clip.keys[index]
-		if key.bone == bone and roundi(key.time * FPS) == frame:
+		if key.bone == bone and frame_index(key.time, clip.duration) == frame:
 			return index
 	return -1
+
+
+static func frame_count(duration: float) -> int:
+	return maxi(0, ceili(duration * FPS - 0.000001))
+
+
+static func frame_time(frame: int, duration: float) -> float:
+	return duration if frame >= frame_count(duration) else float(maxi(frame, 0)) / FPS
+
+
+static func frame_index(time: float, duration: float) -> int:
+	var bounded := clampf(time, 0.0, duration)
+	var last := frame_count(duration)
+	var previous := mini(floori(bounded * FPS), last)
+	if previous == last:
+		return last
+	var gap_before := bounded - frame_time(previous, duration)
+	var gap_after := frame_time(previous + 1, duration) - bounded
+	return previous if gap_before < gap_after else previous + 1
+
+
+static func snap_time(time: float, duration: float) -> float:
+	return frame_time(frame_index(time, duration), duration)
 
 
 static func apply(rig: Skeleton3D, profile: Dictionary, clip: Dictionary, tracks: Dictionary, seconds: float) -> void:

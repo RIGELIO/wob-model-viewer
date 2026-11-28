@@ -18,7 +18,7 @@ Pro aktualizaci ve Windows stáhni a spusť novější instalátor. Rozpozná re
 
 ## Náhled souboru Blenderu
 
-Přetáhni soubor .blend do okna nebo ho otevři přes **Soubor → Otevřít…**. Viewer použije místní Blender z PATH nebo z běžné instalace ve Windows. Vlastní umístění nastav přes **Soubor → Umístění Blenderu…**. Převádí se aktivní scéna do dočasného GLB. Původní soubor zůstane beze změny.
+Přetáhni soubor .blend do okna nebo ho otevři přes **Soubor → Otevřít…**. Viewer použije místní Blender z PATH nebo z běžné instalace ve Windows. Vlastní umístění nastav přes **Soubor → Umístění Blenderu…**. Převádí se aktivní scéna do dočasného GLB. Tlačítko **Zrušit převod** zachová aktuálně prohlížený model. Původní soubor zůstane beze změny.
 
 Přenášejí se objekty, které podporuje Blenderův export do glTF, včetně základních PBR materiálů, kostry a exportovatelných animací. Některé uzly materiálů, simulace a modifikátory mohou mít jiný výsledek. Případné výstrahy uvidíš v protokolu Vieweru.
 

@@ -8,6 +8,21 @@ const MAX_LOG_CHARS := 10000
 var blender_path := ""
 var file_bytes := 0
 var blender_log := ""
+var _cancel_guard := Mutex.new()
+var _cancel_requested := false
+
+
+func cancel_conversion() -> void:
+	_cancel_guard.lock()
+	_cancel_requested = true
+	_cancel_guard.unlock()
+
+
+func conversion_cancelled() -> bool:
+	_cancel_guard.lock()
+	var cancelled := _cancel_requested
+	_cancel_guard.unlock()
+	return cancelled
 
 
 static func find_blender(setting: String) -> String:
@@ -58,7 +73,7 @@ func prepare_model(path: String, manifest: RefCounted = null) -> String:
 	var output := temp.path_join("preview.glb")
 	var ready := temp.path_join("preview.ready")
 	var error_message := _convert_to_glb(path, script_path, output, ready)
-	if error_message.is_empty():
+	if error_message.is_empty() and not conversion_cancelled():
 		load_timings["blender"] = Time.get_ticks_msec() - started
 		error_message = super.prepare_model(output, manifest)
 		if error_message.is_empty():
@@ -67,7 +82,7 @@ func prepare_model(path: String, manifest: RefCounted = null) -> String:
 		if FileAccess.file_exists(temporary):
 			DirAccess.remove_absolute(temporary)
 	DirAccess.remove_absolute(temp)
-	return error_message
+	return tr("Převod Blenderu zrušen.") if conversion_cancelled() else error_message
 
 
 func _convert_to_glb(source_path: String, script_path: String, output: String, ready: String) -> String:
@@ -76,6 +91,8 @@ func _convert_to_glb(source_path: String, script_path: String, output: String, r
 	if code.is_empty() or not script or not script.store_buffer(code):
 		return tr("Převodní skript Blenderu nelze připravit.")
 	script.close()
+	if conversion_cancelled():
+		return tr("Převod Blenderu zrušen.")
 	var path := ProjectSettings.globalize_path(source_path)
 	var arguments := PackedStringArray(["--background", "--factory-startup", "--disable-autoexec",
 		path, "--python-exit-code", "93", "--python", script_path, "--", path, output])
@@ -87,6 +104,9 @@ func _convert_to_glb(source_path: String, script_path: String, output: String, r
 	var stdout: FileAccess = process.stdio
 	var stderr: FileAccess = process.stderr
 	while OS.is_process_running(pid):
+		if conversion_cancelled():
+			OS.kill(pid)
+			return tr("Převod Blenderu zrušen.")
 		_capture_log(stdout)
 		_capture_log(stderr)
 		if Time.get_ticks_msec() >= deadline:
@@ -110,10 +130,15 @@ func _capture_log(pipe: FileAccess) -> void:
 
 
 func _add_blender_warnings() -> void:
-	var reported := 0
-	for line in blender_log.split("\n", false):
-		if "warning" in line.to_lower():
-			notes.append(tr("Blender · %s") % line.strip_edges())
-			reported += 1
-			if reported == 6:
-				break
+	var warnings := {}
+	for line: String in blender_log.split("\n", false):
+		var severity := line.to_lower().find("warning")
+		if severity < 0:
+			continue
+		var warning := line.substr(severity + 7).trim_prefix(":").strip_edges()
+		if warning.is_empty() or warnings.has(warning):
+			continue
+		warnings[warning] = true
+		notes.append(tr("Blender · %s") % warning)
+		if warnings.size() == 6:
+			break

@@ -18,7 +18,7 @@ To update on Windows, download and run the newer setup. It detects the registere
 
 ## Preview a Blender file
 
-Drop a .blend file into the window or choose **File → Open…**. Viewer uses local Blender from PATH or a standard Windows installation. Set a custom path with **File → Blender executable…**. Blender converts the active scene to a temporary GLB and leaves the source file intact.
+Drop a .blend file into the window or choose **File → Open…**. Viewer uses local Blender from PATH or a standard Windows installation. Set a custom path with **File → Blender executable…**. Blender converts the active scene to a temporary GLB and leaves the source file intact. **Cancel conversion** keeps the model currently open in the viewer.
 
 The preview includes objects supported by Blender's glTF export, including standard PBR materials, rigs and exportable animations. Some material nodes, simulations and modifiers can look different. Conversion warnings appear in the Viewer log.
 

@@ -282,6 +282,8 @@ var _textures_dialog: FileDialog
 var _textures_button: Button
 var _save_dialog: FileDialog
 var _blender_dialog: FileDialog
+var _blender_cancel: Button
+var _active_blend: BlendMaterials
 var _print_options: ConfirmationDialog
 var _print_file: FileDialog
 var _print_pose: OptionButton
@@ -1210,6 +1212,8 @@ func _make_loading_mask() -> void:
 	_loading_name = _label(text, "", 13, MUTED)
 	_loading_name.custom_minimum_size.x = 215
 	_loading_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_blender_cancel = _button(text, "Zrušit převod", _cancel_blend)
+	_blender_cancel.hide()
 	_loading_mask.hide()
 
 
@@ -1241,6 +1245,7 @@ func _paint_loading() -> void:
 
 
 func _finish_loading() -> void:
+	_blender_cancel.hide()
 	_loading_mask.hide()
 	_loading = false
 	if _quit_after_load:
@@ -1250,6 +1255,7 @@ func _finish_loading() -> void:
 func _request_quit() -> void:
 	if _loading:
 		_quit_after_load = true
+		_cancel_blend()
 	else:
 		get_tree().quit()
 
@@ -1259,7 +1265,15 @@ func _notification(what: int) -> void:
 		_request_quit()
 
 
+func _cancel_blend() -> void:
+	if _active_blend:
+		_active_blend.cancel_conversion()
+		if is_instance_valid(_blender_cancel):
+			_blender_cancel.disabled = true
+
+
 func _exit_tree() -> void:
+	_cancel_blend()
 	for worker: Thread in _workers:
 		worker.wait_to_finish()
 	_workers.clear()
@@ -2433,11 +2447,21 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 	var label := "Převádím scénu v Blenderu…" if importer is BlendMaterials else "Načítám…"
 	if not _begin_loading(path.get_file(), path, label):
 		return false
+	if importer is BlendMaterials:
+		_active_blend = importer
+		_blender_cancel.disabled = false
+		_blender_cancel.show()
 	var load_started := Time.get_ticks_msec()
 	importer.texture_directory = texture_directory
 	importer.texture_cache = _texture_cache
 	var loaded: Variant = await _run_worker(_prepare_model.bind(importer, path, manifest, not keep_lod_family))
 	var prepare_ms := Time.get_ticks_msec() - load_started
+	if importer is BlendMaterials:
+		_active_blend = null
+		if importer.conversion_cancelled():
+			_finish_loading()
+			_feedback("Převod Blenderu zrušen.")
+			return false
 	var error := tr("Načítání se nepodařilo spustit.")
 	if loaded is Dictionary:
 		error = stage.apply_prepared_model(loaded.model) if loaded.error.is_empty() else loaded.error
@@ -3162,7 +3186,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
-	if key == KEY_ESCAPE and _panel_menu_owner != null:
+	if key == KEY_ESCAPE and _active_blend:
+		_cancel_blend()
+	elif key == KEY_ESCAPE and _panel_menu_owner != null:
 		_dismiss_panel_menu()
 	elif key == KEY_F11 or (key == KEY_ESCAPE and get_window().mode == Window.MODE_FULLSCREEN):
 		if DisplayServer.get_name() != "headless":

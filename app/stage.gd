@@ -261,6 +261,7 @@ func _install_model(pending: Materials) -> void:
 	if model:
 		_model_anchor.remove_child(model.root)
 		model.root.queue_free()
+	model_transform_locked = false
 	reset_model_transform()
 	_model_anchor.position = Vector3.ZERO
 	_motion_node = null
@@ -278,7 +279,6 @@ func _install_model(pending: Materials) -> void:
 	_isolated_surface = -1
 	_quad_statistics = Vector2i.ZERO
 	_quads_prepared = false
-	model_transform_locked = false
 	_skeletons.clear()
 	_bone_lines.clear_surfaces()
 	model = pending
