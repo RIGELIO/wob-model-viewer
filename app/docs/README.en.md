@@ -34,7 +34,14 @@ Add `--recursive` to include subfolders. Use `"--summary-csv=D:\Exports\inventor
 
 Viewer 1.5 is free and runs offline without an account or activation. Use **Model → Motion Editor** on an animated skeleton to select joints, step frames, preview changes and attach drawing marks. **Analyze Motion** checks the chosen clip for foot contact, rotation spikes and loop continuity. Select a finding to move to its position on the timeline. **Export report and edits** saves the results to JSON.
 
-Use **Model → Draft a new skeleton** on an unrigged model. Start with a human or quadruped template, or choose **Add joint** and click in the viewport. Select and drag your joints to adjust them. Save a `.wobrig` draft to continue later and use a separate GLB for export.
+For an unrigged model, open **Model → Rig & Animation…**. Drop your model from disk into the 3D view.
+
+1. Pick **Human** or **Quadruped**, or fit the template using landmarks. With an empty skeleton, choose **Add joint** and click in the viewport.
+2. Drag joints to fit them from different views. Enable **Move whole skeleton** to move it by dragging any joint. Start the **Test pose** to check mesh deformation and unlock clips.
+3. Create an empty clip or choose a preset and set its duration. Select a joint, seek on the ruler and choose **Set rotation key**. Drag a diamond to move its key. You can drop a motion draft with extension `.wobmotion` into the view while the test pose is active.
+4. **Save skeleton draft** stores the joints, weights and clips in a `.wobrig` file. **Export GLB** creates a new model with the rig and the authored clips.
+
+**Local AI · Qwen3 4B** is optional. With Ollama running, download its model once with `ollama pull qwen3:4b`. Enable the switch in step three and choose **Propose motion from a prompt…**. When you confirm the prompt, Viewer sends it, the joint names and a clip schema to `127.0.0.1:11434`. Viewer validates the result and adds it as a new editable clip. Turning the switch off cancels the pending request in Viewer. [Qwen3 4B](https://ollama.com/library/qwen3:4b) · [Ollama local-only mode](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
 Use **Model → Animation Range** to set the interval, frame rate and output size before choosing **Export animation GIF**. Keep the included GIF encoder beside the portable executable.
 

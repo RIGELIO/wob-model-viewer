@@ -7,6 +7,7 @@ const ObjectInfo = preload("res://object_info.gd")
 const ViewerTerminal = preload("res://viewer_terminal.gd")
 const Tutorial = preload("res://tutorial.gd")
 const AnimationTools = preload("res://tools/animation_tools.gd")
+var _animation_tools: AnimationTools
 const FbxMaterials = preload("res://tools/fbx_materials.gd")
 const PrintMaterials = preload("res://tools/print_materials.gd")
 const PrintMesh = preload("res://tools/print_mesh.gd")
@@ -1064,12 +1065,75 @@ func _make_scene_panel(parent: Container) -> void:
 	parent.add_child(_scene_panel)
 	_outline = SceneOutline.new()
 	_outline.item_chosen.connect(_scene_item_selected)
+	_outline.context_action.connect(_scene_context_action)
 	_scene_panel.add_child(_outline)
 	_outline.visibility_changed_for_mesh.connect(func(mesh: MeshInstance3D, state: bool):
 		if stage:
 			stage.set_part_visible(mesh, state)
 			_refresh_object_info()
 	)
+
+
+func _scene_context_action(action: int, kind: String, data: Variant) -> void:
+	if _loading or not stage.model:
+		return
+	var mesh: MeshInstance3D = data if kind == "mesh" else null
+	var surface := -1
+	if kind == "material" and int(data) >= 0 and int(data) < _editor_materials.targets.size():
+		var slot: Dictionary = _editor_materials.targets[int(data)]
+		mesh = slot.instance
+		surface = slot.surface
+	match action:
+		SceneOutline.Action.INFO:
+			focus_inspector(_material_section)
+			_select_inspector_tab(2)
+		SceneOutline.Action.EDIT:
+			match kind:
+				"model": _choose_viewport_tool(1)
+				"mesh_group": focus_inspector(_parts)
+				"skeleton", "clip":
+					if not _animation_tools:
+						return
+					if stage._skeletons.is_empty():
+						_animation_tools._dispatch(AnimationTools.Action.RIG)
+					else:
+						if kind == "clip":
+							_choose_clip(int(data))
+						_animation_tools._open_motion_editor()
+				"animations": focus_inspector(_animation_controls)
+				_:
+					_select_inspector_tab(0)
+					_scene_item_selected(kind, data)
+		SceneOutline.Action.FRAME:
+			stage.frame()
+		SceneOutline.Action.VISIBILITY:
+			if kind == "skeleton":
+				_options.skeleton.button_pressed = not _options.skeleton.button_pressed
+			elif mesh:
+				stage.set_part_visible(mesh, not stage.is_part_visible(mesh))
+			elif kind == "mesh_group":
+				var show_parts: bool = not _outline._any_part_visible()
+				for instance: MeshInstance3D in stage.model.meshes:
+					stage.set_part_visible(instance, show_parts)
+			_outline.refresh_part_states()
+		SceneOutline.Action.ISOLATE:
+			if mesh:
+				stage.isolate(mesh, surface)
+				_refresh_part_actions()
+		SceneOutline.Action.SHOW_ALL:
+			_show_all_parts()
+		SceneOutline.Action.LOCK:
+			if mesh:
+				mesh.set_meta(&"wob_viewer_locked", not mesh.get_meta(&"wob_viewer_locked", false))
+				_editor_materials.select_slot(_editor_materials._picker.selected)
+			elif kind == "model":
+				stage.lock_model_transform(not stage.model_transform_locked)
+			_outline.refresh_part_states()
+		SceneOutline.Action.PLAY:
+			_choose_clip(int(data))
+			if stage.animation_player and not stage.animation_player.is_playing():
+				_toggle_play()
+	_refresh_object_info()
 
 
 func _scene_item_selected(kind: String, data: Variant) -> void:
@@ -1107,9 +1171,9 @@ func _start_viewer() -> void:
 		splash.add_child(artwork)
 		await get_tree().create_timer(0.85).timeout
 		splash.queue_free()
-	var tools := AnimationTools.new()
-	add_child(tools)
-	tools.attach(self)
+	_animation_tools = AnimationTools.new()
+	add_child(_animation_tools)
+	_animation_tools.attach(self)
 
 
 func _make_loading_mask() -> void:
@@ -1243,8 +1307,12 @@ func _make_timeline(parent: VBoxContainer) -> void:
 	_refresh_clips()
 
 
+var _transport_dock: PanelContainer
+
+
 func _make_transport(parent: VBoxContainer) -> void:
 	var dock := PanelContainer.new()
+	_transport_dock = dock
 	dock.add_theme_stylebox_override("panel", _box(PANEL, GOLD.darkened(0.36), 5, 18))
 	dock.custom_minimum_size.y = 214
 	parent.add_child(dock)
@@ -2233,6 +2301,8 @@ func _files_dropped(files: PackedStringArray) -> void:
 	if _loading or stage.capture_in_progress:
 		return
 	for path in files:
+		if _animation_tools and _animation_tools.handle_rig_drop(path):
+			return
 		var extension := path.get_extension().to_lower()
 		if extension in _model_extensions() or extension in ["wobview", "json"]:
 			_open_path(path)

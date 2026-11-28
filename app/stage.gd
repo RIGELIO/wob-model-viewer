@@ -80,6 +80,7 @@ var _model_placement: Node3D
 var _model_anchor: Node3D
 var _model_gizmo: ModelGizmo
 var _model_gizmo_enabled := false
+var model_transform_locked := false
 var _motion_node: Node3D
 var _motion_bone := -1
 var _motion_origin := Vector3.ZERO
@@ -277,6 +278,7 @@ func _install_model(pending: Materials) -> void:
 	_isolated_surface = -1
 	_quad_statistics = Vector2i.ZERO
 	_quads_prepared = false
+	model_transform_locked = false
 	_skeletons.clear()
 	_bone_lines.clear_surfaces()
 	model = pending
@@ -564,12 +566,19 @@ func _end_drag() -> void:
 
 func set_model_gizmo_enabled(enabled: bool) -> void:
 	_model_gizmo_enabled = enabled
-	_model_gizmo.visible = enabled and model != null
+	_model_gizmo.visible = enabled and model != null and not model_transform_locked
 	if not _model_gizmo.visible:
 		_model_gizmo.cancel_drag()
 
 
+func lock_model_transform(locked: bool) -> void:
+	model_transform_locked = locked
+	set_model_gizmo_enabled(_model_gizmo_enabled)
+
+
 func reset_model_transform() -> void:
+	if model_transform_locked:
+		return
 	_model_gizmo.cancel_drag()
 	_model_placement.transform = Transform3D.IDENTITY
 
@@ -600,12 +609,16 @@ func restore_model_transform(data: Dictionary) -> void:
 
 
 func _translate_model(delta: Vector3) -> void:
+	if model_transform_locked:
+		return
 	var position := _model_placement.position + delta
 	if is_finite(position.length_squared()):
 		_model_placement.position = position
 
 
 func _rotate_model(axis: Vector3, angle: float) -> void:
+	if model_transform_locked:
+		return
 	var pivot := _placed_model_center()
 	var current := _model_placement.transform
 	var rotation := Basis(axis, angle)

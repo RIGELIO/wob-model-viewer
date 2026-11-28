@@ -34,7 +34,14 @@ Parametr `--recursive` zahrne podsložky. Pro jeden přehled s cestami a počty 
 
 Viewer 1.5 je zdarma a běží offline bez účtu a aktivace. Pro animovaný model s kostrou otevři **Model → Editor pohybu**. Můžeš vybírat klouby, krokovat po snímcích, zkoušet úpravy a kreslit značky vázané na kost. **Analyzovat pohyb** prověří kontakt chodidel, skoky rotace a návaznost smyčky. Kliknutím na nález přeskočíš na jeho čas. **Export reportu a úprav** výsledky uloží do JSONu.
 
-Pro model bez kostry zvol **Model → Navrhnout novou kostru**. Začni lidskou nebo zvířecí šablonou nebo klikni na **Přidat kloub** a umísti ho do pohledu. Tažením upravíš polohu kloubu. Návrh `.wobrig` můžeš znovu otevřít a kostru vyexportovat do samostatného GLB.
+U modelu bez kostry otevři **Model → Kostra a animace…**. Model můžeš přetáhnout z disku do 3D pohledu.
+
+1. Vyber šablonu **Člověk** nebo **Čtyřnožec**, případně usazení podle záchytných bodů. V prázdné kostře klikni na **Přidat kloub** a umísti ho v náhledu.
+2. Klouby doladíš tažením z více pohledů. S volbou **Posun celé kostry** táhneš za libovolný kloub. **Zkušební póza** připraví náhled ohybu sítě a odemkne klipy.
+3. Vyber předlohu nebo prázdný klip, nastav délku a klikni na **Vytvořit**. Vyber kloub, nastav čas na ose a použij **Nastavit rotaci klíče**. Klíč přetáhneš tažením za kosočtverec. Návrh pohybu `.wobmotion` lze přetáhnout do pohledu se zapnutou zkušební pózou.
+4. **Uložit návrh kostry** uchová klouby, váhy a klipy v souboru `.wobrig`. **Exportovat GLB** vytvoří nový model s kostrou a vytvořenými klipy.
+
+**Lokální AI · Qwen3 4B** je volitelná. V běžící Ollamě jednou stáhni model příkazem `ollama pull qwen3:4b`. Pak ve třetím kroku zapni přepínač a vyber **Navrhnout pohyb ze zadání…**. Viewer po potvrzení posílá na místní adresu `127.0.0.1:11434` zadání, názvy kloubů a schéma klipu. Výsledek ověří a přidá jako nový klip k doladění. Vypnutí přepínače zruší probíhající požadavek Vieweru. [Qwen3 4B](https://ollama.com/library/qwen3:4b) · [Ollama a místní režim](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
 Před volbou **Export animace GIF** nastav interval, FPS a rozlišení v nabídce **Model → Rozsah animace**. Přiložený kodér GIF ponech vedle přenosného programu.
 

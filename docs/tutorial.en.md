@@ -28,6 +28,8 @@ If a surface appears white, check **Materials & diagnostics**. The viewer search
 - Expand the object and the mesh group in the Scene tree. The checkbox on each layer controls visibility. The tree also lists material slots, the skeleton and animation clips when present.
 - Use **Window** to show, hide or auto-hide panels. Reveal an auto-hidden panel from its window edge.
 
+Right-click a Scene row to edit, inspect, hide or isolate it. Locking the model protects its transform. Locking a mesh protects its material edits. Visibility remains independently editable.
+
 ## Inspect object information
 
 Click **ⓘ** beside Lighting. The selected row in the Scene tree controls the report.
@@ -70,6 +72,17 @@ Changing a textured material's base color first enables **Solid color**, so the 
 2. Enable **Cut** and mark the start and end on the ruler below the slider. Dragging across the range also works. **Loop** repeats the selected range. Turn it off to stop at the cut's end.
 3. **Model → Motion Editor** lets you select joints, preview changes and attach marks to bones. **Analyze Motion** checks foot contact, rotation spikes and loop continuity. Select a finding to seek to its time.
 4. To save a GIF, set the interval, FPS and dimensions through **Model → Animation Range**, then choose **Export animation GIF**. The export uses its own interval. Keep the included `wob-gif` or `wob-gif.exe` beside the portable viewer.
+
+## Create a rig and animation
+
+For an unrigged model, open **Model → Rig & Animation…**. Drop your model from disk into the 3D view.
+
+1. Pick **Human** or **Quadruped**, or fit the template using landmarks. With an empty skeleton, choose **Add joint** and click in the viewport.
+2. Drag joints to fit them from different views. Enable **Move whole skeleton** to move it by dragging any joint. Start the **Test pose** to check mesh deformation and unlock clips.
+3. Create an empty clip or choose a preset and set its duration. Select a joint, seek on the ruler and choose **Set rotation key**. Drag a diamond to move its key. You can drop a motion draft with extension `.wobmotion` into the view while the test pose is active.
+4. **Save skeleton draft** stores the joints, weights and clips in a `.wobrig` file. **Export GLB** creates a new model with the rig and the authored clips.
+
+**Local AI · Qwen3 4B** is optional. With Ollama running, download its model once with `ollama pull qwen3:4b`. Enable the switch in step three and choose **Propose motion from a prompt…**. When you confirm the prompt, Viewer sends it, the joint names and a clip schema to `127.0.0.1:11434`. Viewer validates the result and adds it as a new editable clip. Turning the switch off cancels the pending request in Viewer. [Qwen3 4B](https://ollama.com/library/qwen3:4b) · [Ollama local-only mode](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
 ## Use the in-app terminal
 

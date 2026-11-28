@@ -1,12 +1,13 @@
 # Copyright 2026 RIGELIO Studio. SPDX-License-Identifier: MIT
 extends RefCounted
 
+const RigClip = preload("res://tools/rig_clip.gd")
 const RigMotion = preload("res://tools/rig_motion.gd")
 const MOTION_FPS := 30
 
 
 static func save(preview: Node3D, path: String, source_path: String,
-		with_motion := false) -> Error:
+		with_motion := false, authored: Array[Dictionary] = []) -> Error:
 	var target := _absolute_path(path)
 	var source := _absolute_path(source_path)
 	var same_path := target == source
@@ -24,7 +25,7 @@ static func save(preview: Node3D, path: String, source_path: String,
 	var snapshot := _rest_snapshot(preview)
 	if not snapshot:
 		return ERR_INVALID_DATA
-	if with_motion and not _add_motion(snapshot):
+	if with_motion and not _add_motion(snapshot, authored):
 		snapshot.free()
 		return ERR_INVALID_DATA
 	var document := GLTFDocument.new()
@@ -39,7 +40,7 @@ static func save(preview: Node3D, path: String, source_path: String,
 	if result != OK:
 		return result
 	if bytes.is_empty() or not _has_weighted_meshes(state.json) \
-			or (with_motion and state.json.get("animations", []).size() != 2):
+			or (with_motion and state.json.get("animations", []).size() != (2 if authored.is_empty() else authored.size())):
 		return ERR_INVALID_DATA
 
 	var temporary_name := ".wob-rig-%s.glb" % Crypto.new().generate_random_bytes(16).hex_encode()
@@ -128,17 +129,33 @@ static func _rest_snapshot(preview: Node3D) -> Node3D:
 	return null
 
 
-static func _add_motion(snapshot: Node3D) -> bool:
+static func _add_motion(snapshot: Node3D, authored: Array[Dictionary]) -> bool:
 	var rig := snapshot.get_node("Rig") as Skeleton3D
 	var profile := RigMotion.get_profile(rig)
-	if profile.is_empty():
-		return false
 	var library := AnimationLibrary.new()
-	library.add_animation(&"walk_in_place_loop", _sample_motion(rig, profile, RigMotion.duration(profile, false),
-		func(phase: float): RigMotion.apply(rig, profile, false, phase)))
-	var fast_name := &"run_in_place_loop" if profile.kind == "human" else &"trot_in_place_loop"
-	library.add_animation(fast_name, _sample_motion(rig, profile, RigMotion.duration(profile, true),
-		func(phase: float): RigMotion.apply(rig, profile, true, phase)))
+	if authored.is_empty():
+		if profile.is_empty():
+			return false
+		library.add_animation(&"walk_in_place_loop", _sample_motion(rig, RigMotion.duration(profile, false), true,
+			func(phase: float): RigMotion.apply(rig, profile, false, phase)))
+		var fast_name := &"run_in_place_loop" if profile.kind == "human" else &"trot_in_place_loop"
+		library.add_animation(fast_name, _sample_motion(rig, RigMotion.duration(profile, true), true,
+			func(phase: float): RigMotion.apply(rig, profile, true, phase)))
+	else:
+		for authored_clip in authored:
+			if (authored_clip.base != "blank" and profile.is_empty()) \
+					or (authored_clip.base in ["jump", "crouch"] and profile.kind != "human"):
+				return false
+			var length: float = authored_clip.duration
+			var tracks := RigClip.prepare(authored_clip)
+			var name: String = authored_clip.name
+			var suffix := 2
+			while library.has_animation(name):
+				name = "%s_%d" % [authored_clip.name, suffix]
+				suffix += 1
+			if library.add_animation(name, _sample_motion(rig, length, authored_clip.loop,
+					func(phase: float): RigClip.apply(rig, profile, authored_clip, tracks, phase * length))) != OK:
+				return false
 	rig.reset_bone_poses()
 	var player := AnimationPlayer.new()
 	player.name = "AnimationPlayer"
@@ -148,27 +165,30 @@ static func _add_motion(snapshot: Node3D) -> bool:
 	return true
 
 
-static func _sample_motion(rig: Skeleton3D, profile: Dictionary, duration: float, sample_pose: Callable) -> Animation:
+static func _sample_motion(rig: Skeleton3D, duration: float, looped: bool, sample_pose: Callable) -> Animation:
 	var clip := Animation.new()
 	clip.length = duration
-	clip.loop_mode = Animation.LOOP_LINEAR
-	var rotations := {}
-	for joint: Dictionary in profile.joints.values():
-		var bone: int = joint.index
+	clip.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
+	var rotations := PackedInt32Array()
+	var translations := {}
+	for bone in range(rig.get_bone_count()):
+		var target := NodePath("%s:%s" % [rig.name, rig.get_bone_name(bone)])
 		var track := clip.add_track(Animation.TYPE_ROTATION_3D)
-		clip.track_set_path(track, NodePath("%s:%s" % [rig.name, rig.get_bone_name(bone)]))
-		rotations[bone] = track
-	var pelvis: int = profile.joints.pelvis.index
-	var translation := clip.add_track(Animation.TYPE_POSITION_3D)
-	clip.track_set_path(translation, NodePath("%s:%s" % [rig.name, rig.get_bone_name(pelvis)]))
+		clip.track_set_path(track, target)
+		rotations.append(track)
+		if rig.get_bone_parent(bone) < 0:
+			var translation := clip.add_track(Animation.TYPE_POSITION_3D)
+			clip.track_set_path(translation, target)
+			translations[bone] = translation
 	var steps := ceili(clip.length * MOTION_FPS)
 	for index in range(steps + 1):
 		var phase := float(index) / steps
 		var seconds := clip.length * phase
 		sample_pose.call(phase)
-		for bone: int in rotations:
+		for bone in range(rotations.size()):
 			clip.rotation_track_insert_key(rotations[bone], seconds, rig.get_bone_pose_rotation(bone))
-		clip.position_track_insert_key(translation, seconds, rig.get_bone_pose_position(pelvis))
+		for root: int in translations:
+			clip.position_track_insert_key(translations[root], seconds, rig.get_bone_pose_position(root))
 	return clip
 
 
