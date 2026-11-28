@@ -16,6 +16,12 @@ Instalátor před instalací zobrazí podmínky a licenci MIT. Při aktualizaci 
 
 Pro aktualizaci ve Windows stáhni a spusť novější instalátor. Rozpozná registrovanou instalaci, ukáže nalezenou verzi a aktualizuje stávající složku se zachováním nastavení. Spuštění stejné verze ji přeinstaluje do stejného umístění. Přenosná kopie v jiné složce se aktualizuje samostatně rozbalením nového ZIPu. V Linuxu aktualizuje stávající instalaci novější balíček DEB přes správce balíčků.
 
+## Náhled souboru Blenderu
+
+Přetáhni soubor .blend do okna nebo ho otevři přes **Soubor → Otevřít…**. Viewer použije místní Blender z PATH nebo z běžné instalace ve Windows. Vlastní umístění nastav přes **Soubor → Umístění Blenderu…**. Převádí se aktivní scéna do dočasného GLB. Původní soubor zůstane beze změny.
+
+Přenášejí se objekty, které podporuje Blenderův export do glTF, včetně základních PBR materiálů, kostry a exportovatelných animací. Některé uzly materiálů, simulace a modifikátory mohou mít jiný výsledek. Případné výstrahy uvidíš v protokolu Vieweru.
+
 ## První kroky
 
 V nabídce **Nápověda → Průvodce krok za krokem** je šest lekcí. Nabídky **Pohled**, **Animace** a **Model** zpřístupňují ovládání. Nastavení přehrávání, materiálů, osvětlení, zobrazení a editace najdeš vpravo v inspektoru. Vlevo je strom scény s viditelností sítí a výběrem materiálů, kostry a klipů. Časová osa dole obsahuje krok zpět, přehrávání, krok vpřed, rychlost a smyčku.

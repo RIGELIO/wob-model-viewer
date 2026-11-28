@@ -21,6 +21,10 @@
 
 Když je po otevření povrch bílý, projdi **Materiály a diagnostika**. Viewer zkouší názvy textur u modelu a nejvýše dvě úrovně nad ním. Chybějící mapy můžeš doplnit přes **Načíst textury…**. Herní textury a shadery lze přiřadit také z místní kolekce `_materialy-z-hry` s indexem a složkou `assets`.
 
+## Otevření scény Blenderu
+
+Přetáhni .blend do okna stejně jako GLB. Potřebuješ místní Blender, případně zvol jeho spustitelný soubor přes **Soubor → Umístění Blenderu…**. Viewer převede aktivní scénu do dočasného GLB. Pro složité materiály a modifikátory zkontroluj výstrahy v protokolu.
+
 ## Kamera, scéna a vrstvy
 
 - Tažením levým tlačítkem otáčíš kolem modelu. Pravé nebo prostřední tlačítko posouvá pohled. Kolečkem měníš přiblížení.

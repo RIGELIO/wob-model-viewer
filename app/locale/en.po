@@ -1170,3 +1170,51 @@ msgstr "Play clip"
 
 msgid "Zrušit izolaci"
 msgstr "Clear isolation"
+
+msgid "Vyber spustitelný soubor Blenderu"
+msgstr "Choose the Blender executable"
+
+msgid "Umístění Blenderu…"
+msgstr "Blender executable…"
+
+msgid "Otevři GLB, glTF, FBX, OBJ, STL, 3MF, BLEND, WOBVIEW, manifest vozu, HDR nebo EXR."
+msgstr "Open a GLB, glTF, FBX, OBJ, STL, 3MF, BLEND, WOBVIEW, wagon manifest, HDR or EXR."
+
+msgid "Vyber přímo blender.exe nebo blender."
+msgstr "Select the blender.exe or blender executable."
+
+msgid "Blender nastaven. Soubory .blend můžeš otevřít nebo přetáhnout do okna."
+msgstr "Blender configured. Open or drop a .blend file into the viewer."
+
+msgid "Umístění Blenderu nelze uložit."
+msgstr "Could not save the Blender executable path."
+
+msgid "Náhled materiálů scény převedené Blenderem do GLB."
+msgstr "Previewing materials from the scene converted to GLB by Blender."
+
+msgid "Převádím scénu v Blenderu…"
+msgstr "Converting the scene in Blender…"
+
+msgid "Soubor Blenderu nelze otevřít."
+msgstr "Could not open the Blender file."
+
+msgid "Nastav místní Blender v nabídce Soubor → Umístění Blenderu…"
+msgstr "Configure Blender under File → Blender executable…"
+
+msgid "Dočasnou složku pro Blender nelze vytvořit."
+msgstr "Could not create the temporary Blender folder."
+
+msgid "Převodní skript Blenderu nelze připravit."
+msgstr "Could not prepare the Blender conversion script."
+
+msgid "Blender se nepodařilo spustit."
+msgstr "Could not start Blender."
+
+msgid "Převod v Blenderu překročil časový limit 20 minut."
+msgstr "The Blender conversion exceeded the 20-minute limit."
+
+msgid "Blender nedokončil převod scény do GLB."
+msgstr "Blender did not complete the scene conversion to GLB."
+
+msgid "Blender · %s"
+msgstr "Blender · %s"

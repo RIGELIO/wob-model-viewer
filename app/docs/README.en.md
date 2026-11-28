@@ -16,6 +16,12 @@ Setup displays the installation terms and MIT license. Updates and uninstall pro
 
 To update on Windows, download and run the newer setup. It detects the registered installation, shows its version and updates the existing folder with your settings intact. Running the same version again reinstalls it in place. To update a portable copy in a different folder, extract the new portable ZIP. On Linux, install the newer DEB through the package manager to upgrade the installed package.
 
+## Preview a Blender file
+
+Drop a .blend file into the window or choose **File → Open…**. Viewer uses local Blender from PATH or a standard Windows installation. Set a custom path with **File → Blender executable…**. Blender converts the active scene to a temporary GLB and leaves the source file intact.
+
+The preview includes objects supported by Blender's glTF export, including standard PBR materials, rigs and exportable animations. Some material nodes, simulations and modifiers can look different. Conversion warnings appear in the Viewer log.
+
 ## Learn the viewer
 
 Open **Help → Step-by-step Guide** for six interactive lessons. The **View**, **Animation** and **Model** menus open the relevant controls. The inspector on the right contains playback settings, materials, lighting, display and active editing tools. Use the Scene tree on the left to show or hide meshes and select materials, skeletons and clips. The bottom timeline has previous frame, play, next frame, speed and loop controls.

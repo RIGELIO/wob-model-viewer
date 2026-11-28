@@ -160,7 +160,7 @@ platform="{platform}"
 runnable=true
 dedicated_server=false
 export_filter="all_resources"
-include_filter="production/manifest.json,production/vehicles/vuz_dlazdice.json,art/icon.ico,art/startup.png"
+include_filter="production/manifest.json,production/vehicles/vuz_dlazdice.json,art/icon.ico,art/startup.png,tools/blend_bridge.py"
 exclude_filter=""
 
 [preset.0.options]

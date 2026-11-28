@@ -8,6 +8,7 @@ const ViewerTerminal = preload("res://viewer_terminal.gd")
 const Tutorial = preload("res://tutorial.gd")
 const AnimationTools = preload("res://tools/animation_tools.gd")
 var _animation_tools: AnimationTools
+const BlendMaterials = preload("res://tools/blend_materials.gd")
 const FbxMaterials = preload("res://tools/fbx_materials.gd")
 const PrintMaterials = preload("res://tools/print_materials.gd")
 const PrintMesh = preload("res://tools/print_mesh.gd")
@@ -29,7 +30,7 @@ const HDRI_NAMES := ["Lilienstein", "Kloppenheim 06 · Pure Sky", "Moonlit Golf"
 const LOG_LIMIT := 200
 const SETTINGS := "user://viewer.cfg"
 const PANEL_CLOSE_DELAY_MSEC := 420
-enum FileAction { OPEN, RELOAD, SAVE, SAVE_AS, CAPTURE, QUIT, PRINT }
+enum FileAction { OPEN, RELOAD, SAVE, SAVE_AS, CAPTURE, QUIT, PRINT, BLENDER }
 enum PanelMode { PINNED, AUTO_HIDE, HIDDEN }
 
 class LoadingArtwork extends TextureRect:
@@ -280,6 +281,7 @@ var _hdri_dialog: FileDialog
 var _textures_dialog: FileDialog
 var _textures_button: Button
 var _save_dialog: FileDialog
+var _blender_dialog: FileDialog
 var _print_options: ConfirmationDialog
 var _print_file: FileDialog
 var _print_pose: OptionButton
@@ -448,6 +450,9 @@ func _ready() -> void:
 
 	_open_dialog = _dialog("Otevřít model", FileDialog.FILE_MODE_OPEN_FILE, "*.glb,*.gltf,*.wobview,*.json")
 	_open_dialog.file_selected.connect(_open_path)
+	_blender_dialog = _dialog("Vyber spustitelný soubor Blenderu", FileDialog.FILE_MODE_OPEN_FILE,
+		"*.exe" if OS.get_name() == "Windows" else "")
+	_blender_dialog.file_selected.connect(_save_blender_location)
 	_hdri_dialog = _dialog("Otevřít HDRI", FileDialog.FILE_MODE_OPEN_FILE, "*.hdr,*.exr ; Panorama HDRI")
 	_hdri_dialog.file_selected.connect(func(path: String): _load_hdri(path, true))
 	_textures_dialog = _dialog("Vyber složku s texturami", FileDialog.FILE_MODE_OPEN_DIR, "")
@@ -553,6 +558,8 @@ func _refresh_menu() -> void:
 	menu.add_item(tr("Uložit jako…"), FileAction.SAVE_AS, KEY_MASK_CTRL | KEY_MASK_SHIFT | KEY_S)
 	menu.add_item(tr("Uložit 4K PNG"), FileAction.CAPTURE, KEY_MASK_CTRL | KEY_E)
 	menu.add_item(tr("Exportovat pro 3D tisk…"), FileAction.PRINT)
+	menu.add_item(tr("Umístění Blenderu…"), FileAction.BLENDER)
+	menu.set_item_disabled(menu.get_item_index(FileAction.BLENDER), _loading)
 	menu.add_separator()
 	menu.add_item(tr("Konec"), FileAction.QUIT, KEY_MASK_CTRL | KEY_Q)
 	for id in [FileAction.RELOAD, FileAction.SAVE, FileAction.SAVE_AS, FileAction.CAPTURE, FileAction.PRINT]:
@@ -651,6 +658,7 @@ func _file_action(id: int) -> void:
 		FileAction.SAVE_AS: _show_view_save()
 		FileAction.CAPTURE: _show_capture()
 		FileAction.PRINT: _show_print_options()
+		FileAction.BLENDER: _show_blender_picker()
 		FileAction.QUIT: _request_quit()
 
 
@@ -2208,7 +2216,7 @@ func _dialog(title: String, mode: FileDialog.FileMode, filter: String) -> FileDi
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
 	dialog.file_mode = mode
 	dialog.use_native_dialog = true
-	dialog.filters = PackedStringArray([filter])
+	dialog.filters = PackedStringArray() if filter.is_empty() else PackedStringArray([filter])
 	add_child(dialog)
 	return dialog
 
@@ -2337,7 +2345,7 @@ func _files_dropped(files: PackedStringArray) -> void:
 
 
 func _model_extensions() -> PackedStringArray:
-	return PackedStringArray(["glb", "gltf", "fbx", "obj", "stl", "3mf"])
+	return PackedStringArray(["glb", "gltf", "fbx", "obj", "stl", "3mf", "blend"])
 
 
 func _picker_model_extensions() -> PackedStringArray:
@@ -2345,23 +2353,55 @@ func _picker_model_extensions() -> PackedStringArray:
 
 
 func _unsupported_drop_message() -> String:
-	return "Otevři GLB, glTF, FBX, OBJ, STL, 3MF, WOBVIEW, manifest vozu, HDR nebo EXR."
+	return "Otevři GLB, glTF, FBX, OBJ, STL, 3MF, BLEND, WOBVIEW, manifest vozu, HDR nebo EXR."
+
+
+func _show_blender_picker() -> void:
+	var current := BlendMaterials.find_blender(_saved_blender_location())
+	if not current.is_empty():
+		_blender_dialog.current_path = current
+	_blender_dialog.popup_centered_ratio(0.62)
+
+
+func _saved_blender_location() -> String:
+	var settings := ConfigFile.new()
+	settings.load(SETTINGS)
+	return str(settings.get_value("blender", "executable", ""))
+
+
+func _save_blender_location(path: String) -> void:
+	if not BlendMaterials.is_blender_file(path):
+		_feedback("Vyber přímo blender.exe nebo blender.", true)
+		return
+	var settings := ConfigFile.new()
+	settings.load(SETTINGS)
+	settings.set_value("blender", "executable", path)
+	if settings.save(SETTINGS) == OK:
+		_feedback("Blender nastaven. Soubory .blend můžeš otevřít nebo přetáhnout do okna.")
+	else:
+		_feedback("Umístění Blenderu nelze uložit.", true)
 
 
 func _model_importer(path: String) -> Stage.Materials:
 	match path.get_extension().to_lower():
+		"blend":
+			var converter := BlendMaterials.new()
+			converter.blender_path = BlendMaterials.find_blender(_saved_blender_location())
+			return converter
 		"fbx": return FbxMaterials.new()
 		"obj", "stl", "3mf": return PrintMaterials.new()
 	return Stage.Materials.new()
 
 
 func _model_file_bytes() -> int:
-	if stage.model is FbxMaterials or stage.model is PrintMaterials:
+	if stage.model is FbxMaterials or stage.model is PrintMaterials or stage.model is BlendMaterials:
 		return stage.model.file_bytes
 	return stage.model.source.bytes.size()
 
 
 func _original_materials_description() -> String:
+	if stage.model is BlendMaterials:
+		return tr("Náhled materiálů scény převedené Blenderem do GLB.")
 	if stage.model is FbxMaterials:
 		return tr("Vykreslení podle importovaných materiálů FBX.")
 	if stage.model is PrintMaterials:
@@ -2389,10 +2429,11 @@ func _open_path(path: String) -> bool:
 
 func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = null,
 		texture_directory := "", batch_export := false) -> bool:
-	if not _begin_loading(path.get_file(), path):
+	var importer := _model_importer(path)
+	var label := "Převádím scénu v Blenderu…" if importer is BlendMaterials else "Načítám…"
+	if not _begin_loading(path.get_file(), path, label):
 		return false
 	var load_started := Time.get_ticks_msec()
-	var importer := _model_importer(path)
 	importer.texture_directory = texture_directory
 	importer.texture_cache = _texture_cache
 	var loaded: Variant = await _run_worker(_prepare_model.bind(importer, path, manifest, not keep_lod_family))
@@ -2402,7 +2443,10 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 		error = stage.apply_prepared_model(loaded.model) if loaded.error.is_empty() else loaded.error
 	if not error.is_empty():
 		_finish_loading()
-		_feedback(error, true, PackedStringArray([path.get_file()]))
+		var details := PackedStringArray([path.get_file()])
+		if importer is BlendMaterials and not importer.blender_log.is_empty():
+			details.append(importer.blender_log.right(2500).strip_edges())
+		_feedback(error, true, details)
 		return false
 	_path = path
 	_texture_directory = texture_directory
@@ -3097,6 +3141,7 @@ func _refresh_dialogs() -> void:
 	_log_dialog.ok_button_text = tr("Zavřít")
 	_log_copy.text = tr("Zkopírovat protokol")
 	_open_dialog.title = tr("Otevřít model")
+	_blender_dialog.title = tr("Vyber spustitelný soubor Blenderu")
 	var model_patterns := PackedStringArray()
 	for extension in _picker_model_extensions():
 		model_patterns.append("*." + extension)

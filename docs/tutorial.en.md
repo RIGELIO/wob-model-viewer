@@ -21,6 +21,10 @@
 
 If a surface appears white, check **Materials & diagnostics**. The viewer searches for textures beside the model and up to two levels above it. Use **Load textures…** to choose a folder manually. To use local game materials, keep the `_materialy-z-hry` collection together with its index and `assets` directory.
 
+## Open a Blender scene
+
+Drop a .blend into the window as you would a GLB. This uses local Blender. Choose its executable in **File → Blender executable…** if needed. Viewer converts the active scene to a temporary GLB. Check the log for warnings on complex materials and modifiers.
+
 ## Navigate the viewport
 
 - Drag with the left mouse button to orbit. Drag with the right or middle button to pan. Scroll to zoom.
