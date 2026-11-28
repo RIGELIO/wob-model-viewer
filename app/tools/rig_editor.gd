@@ -5,15 +5,20 @@ signal selection_changed
 signal preview_changed
 signal weight_selection_changed
 signal timeline_changed
+signal clips_changed
 
 const Draft = preload("res://tools/rig_draft.gd")
 const SkinPreview = preload("res://tools/rig_skin_preview.gd")
+const RigClip = preload("res://tools/rig_clip.gd")
 const RigMotion = preload("res://tools/rig_motion.gd")
 const JOINT := Color("#9cd3ff")
 const ACTIVE := Color("#ffd082")
 const NO_VERTEX := Vector3i(-1, -1, -1)
 
-enum Motion { TEST_POSE, WALK, RUN }
+enum Motion { TEST_POSE, WALK, RUN, AUTHORED }
+
+const HUMAN_GUIDES := ["Head", "Pelvis", "Shoulder_L", "Hand_L", "Foot_L"]
+const ANIMAL_GUIDES := ["Chest", "Pelvis", "FrontFoot_L", "HindFoot_L"]
 
 var stage: Control
 var selected := -1
@@ -35,6 +40,12 @@ var motion_playing := false
 var motion_phase := 0.0
 var motion_speed := 1.0
 var _motion_profile: Dictionary
+var move_whole_rig := false
+var active_clip := -1
+var _clip_tracks: Dictionary
+var _guide_draft: RefCounted
+var _guide_steps: Array
+var _guide_points: Dictionary
 
 
 func _ready() -> void:
@@ -56,7 +67,107 @@ func reset_template(kind: int) -> void:
 	_set_draft(Draft.fit(kind, stage.bounds))
 
 
+func start_guides(kind: int) -> void:
+	if _guide_draft:
+		cancel_guides()
+		return
+	stop_skin_preview()
+	placing = false
+	_cancel_drag()
+	_guide_draft = Draft.fit(kind, stage.bounds)
+	_guide_steps = HUMAN_GUIDES if kind == 0 else ANIMAL_GUIDES
+	_guide_points.clear()
+	stage.frame(Vector2(0.0 if kind == 0 else PI / 2.0, 0.0))
+	selection_changed.emit()
+
+
+func cancel_guides() -> void:
+	_guide_draft = null
+	_guide_points.clear()
+	selection_changed.emit()
+
+
+func guide_bone() -> String:
+	return _guide_steps[_guide_points.size()] if _guide_draft else ""
+
+
+func draft_clips() -> Array[Dictionary]:
+	if _draft:
+		return _draft.clips
+	return []
+
+
+func joint_names() -> PackedStringArray:
+	return _draft.joint_names() if _draft else PackedStringArray()
+
+
+func current_authored_clip() -> Dictionary:
+	var entries := draft_clips()
+	return entries[active_clip] if active_clip >= 0 and active_clip < entries.size() else {}
+
+
+func add_clip(data: Variant) -> bool:
+	if not has_skin_preview() or draft_clips().size() >= RigClip.MAX_CLIPS:
+		return false
+	var clip := RigClip.validate(data, joint_names())
+	if clip.is_empty() or not supports_clip_base(clip.base):
+		return false
+	_draft.clips.append(clip)
+	choose_clip(_draft.clips.size() - 1)
+	clips_changed.emit()
+	return true
+
+
+func supports_clip_base(base: String) -> bool:
+	if base == "blank":
+		return true
+	if _motion_profile.is_empty():
+		return false
+	return base not in ["crouch", "jump"] or _motion_profile.kind == "human"
+
+
+func choose_clip(index: int) -> void:
+	if not has_skin_preview():
+		return
+	active_clip = index if index >= 0 and index < _draft.clips.size() else -1
+	motion = Motion.TEST_POSE if active_clip < 0 else Motion.AUTHORED
+	motion_playing = false
+	motion_phase = 0.0
+	_clip_tracks = RigClip.prepare(current_authored_clip())
+	_update_pose()
+	timeline_changed.emit()
+
+
+func remove_clip() -> void:
+	if active_clip < 0:
+		return
+	_draft.clips.remove_at(active_clip)
+	choose_clip(-1)
+	clips_changed.emit()
+
+
+func edit_key(bone: String, time: float, degrees: Vector3) -> bool:
+	var clip := current_authored_clip()
+	if clip.is_empty() or not joint_names().has(bone) or not RigClip.set_key(clip, bone, time, degrees):
+		return false
+	refresh_keys()
+	return true
+
+
+func motion_time() -> float:
+	var length := motion_length()
+	return RigClip.snap_time(motion_phase * length, length)
+
+
+func refresh_keys() -> void:
+	_clip_tracks = RigClip.prepare(current_authored_clip())
+	motion_playing = false
+	_update_pose()
+	timeline_changed.emit()
+
+
 func toggle_placement() -> void:
+	cancel_guides()
 	stop_skin_preview()
 	placing = not placing
 	if not _draft:
@@ -108,7 +219,9 @@ func _reset_input() -> void:
 	selected = -1
 	placing = false
 	_cancel_drag()
-	selection_changed.emit()
+	move_whole_rig = false
+	cancel_guides()
+	clips_changed.emit()
 
 
 func _cancel_drag() -> void:
@@ -119,7 +232,13 @@ func _process(delta: float) -> void:
 	if _preview and (not visible or stage.model != _preview_model or not _skin_display_available()):
 		stop_skin_preview()
 	if motion_playing and motion_speed > 0.0:
-		motion_phase = fposmod(motion_phase + delta * motion_speed / motion_length(), 1.0)
+		var next := motion_phase + delta * motion_speed / motion_length()
+		if motion == Motion.AUTHORED and not current_authored_clip().loop and next >= 1.0:
+			motion_phase = 1.0
+			motion_playing = false
+			timeline_changed.emit()
+		else:
+			motion_phase = fposmod(next, 1.0)
 		_update_pose()
 	if visible:
 		queue_redraw()
@@ -194,6 +313,8 @@ func stop_skin_preview() -> void:
 	_preview.restore_sources()
 	_preview.queue_free()
 	_preview = null
+	active_clip = -1
+	_clip_tracks.clear()
 	_preview_model = null
 	_motion_profile.clear()
 	motion = Motion.TEST_POSE
@@ -228,6 +349,8 @@ func set_motion(index: int) -> void:
 
 func toggle_motion_playback() -> void:
 	if motion != Motion.TEST_POSE:
+		if not motion_playing and motion_phase >= 1.0:
+			seek_motion(0.0)
 		motion_playing = not motion_playing
 
 
@@ -244,6 +367,8 @@ func set_motion_speed(value: float) -> void:
 
 
 func motion_length() -> float:
+	if motion == Motion.AUTHORED:
+		return float(current_authored_clip().get("duration", 0.0))
 	return RigMotion.duration(_motion_profile, motion == Motion.RUN)
 
 
@@ -251,10 +376,12 @@ func step_motion_frame(direction: int) -> void:
 	if motion == Motion.TEST_POSE or direction == 0:
 		return
 	motion_playing = false
-	var frames := motion_length() * 30.0
-	var position := motion_phase * frames
-	var target := floorf(position + 0.000001) + 1.0 if direction > 0 else ceilf(position - 0.000001) - 1.0
-	seek_motion(target / frames)
+	var length := motion_length()
+	if length <= 0.0:
+		return
+	var position := motion_phase * length * RigClip.FPS
+	var target := floori(position + 0.000001) + 1 if direction > 0 else ceili(position - 0.000001) - 1
+	seek_motion(RigClip.frame_time(target, length) / length)
 
 
 func set_pose_axis(index: int) -> void:
@@ -333,6 +460,8 @@ func _update_pose() -> void:
 		return
 	if motion == Motion.TEST_POSE:
 		_preview.pose(-1 if weight_mode else selected, _pose_axis, _pose_degrees)
+	elif motion == Motion.AUTHORED:
+		RigClip.apply(_preview.skeleton, _motion_profile, current_authored_clip(), _clip_tracks, motion_phase * motion_length())
 	else:
 		RigMotion.apply(_preview.skeleton, _motion_profile, motion == Motion.RUN, motion_phase)
 
@@ -372,6 +501,9 @@ func _local_mouse(point: Vector2) -> Vector2:
 func _press(point: Vector2) -> bool:
 	if not Rect2(Vector2.ZERO, size).has_point(point):
 		return false
+	if _guide_draft:
+		_place_guide(point)
+		return true
 	if weight_mode:
 		var camera: Camera3D = stage.camera
 		var anchor: Node3D = stage._model_anchor
@@ -414,8 +546,35 @@ func _press(point: Vector2) -> bool:
 
 func _move_joint(point: Vector2) -> void:
 	var moved := _point_at_depth(point, _drag_depth) + _drag_delta
-	if moved.is_finite():
+	if not moved.is_finite():
+		return
+	if move_whole_rig:
+		var offset: Vector3 = moved - _draft.joints[selected].point
+		for joint: Dictionary in _draft.joints:
+			joint.point += offset
+	else:
 		_draft.joints[selected].point = moved
+
+
+func _place_guide(pixel: Vector2) -> void:
+	var bone := guide_bone()
+	var index: int = _guide_draft.joint_names().find(bone)
+	var reference: Vector3 = _guide_draft.joints[index].point
+	var depth := _depth(reference)
+	if depth <= stage.camera.near:
+		return
+	var point := _point_at_depth(pixel, depth)
+	if _guide_steps == HUMAN_GUIDES and bone.ends_with("_L") and _guide_points.has("Pelvis") \
+			and point.x > _guide_points.Pelvis.x:
+		point.x = 2.0 * _guide_points.Pelvis.x - point.x
+	if not point.is_finite():
+		return
+	_guide_points[bone] = point
+	if _guide_points.size() == _guide_steps.size():
+		_guide_draft.fit_landmarks(_guide_points, _guide_points.Pelvis.x if _guide_steps == HUMAN_GUIDES else stage.bounds.get_center().x)
+		_set_draft(_guide_draft)
+	else:
+		selection_changed.emit()
 
 
 func _projection_scale() -> Vector2:
@@ -456,7 +615,15 @@ func _pick(point: Vector2) -> int:
 
 
 func _draw() -> void:
-	if not has_joints() or not stage.camera or size.x <= 0.0 or size.y <= 0.0:
+	if not stage.camera or size.x <= 0.0 or size.y <= 0.0:
+		return
+	if _guide_draft:
+		for point: Vector3 in _guide_points.values():
+			var pixel := _project(point)
+			if pixel.is_finite():
+				draw_circle(pixel, 7.0, ACTIVE, true, -1.0, true)
+		return
+	if not has_joints():
 		return
 	var points := PackedVector2Array()
 	for index in range(_draft.joints.size()):

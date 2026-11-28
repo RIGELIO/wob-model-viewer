@@ -7,6 +7,8 @@ const ObjectInfo = preload("res://object_info.gd")
 const ViewerTerminal = preload("res://viewer_terminal.gd")
 const Tutorial = preload("res://tutorial.gd")
 const AnimationTools = preload("res://tools/animation_tools.gd")
+var _animation_tools: AnimationTools
+const BlendMaterials = preload("res://tools/blend_materials.gd")
 const FbxMaterials = preload("res://tools/fbx_materials.gd")
 const PrintMaterials = preload("res://tools/print_materials.gd")
 const PrintMesh = preload("res://tools/print_mesh.gd")
@@ -28,7 +30,7 @@ const HDRI_NAMES := ["Lilienstein", "Kloppenheim 06 · Pure Sky", "Moonlit Golf"
 const LOG_LIMIT := 200
 const SETTINGS := "user://viewer.cfg"
 const PANEL_CLOSE_DELAY_MSEC := 420
-enum FileAction { OPEN, RELOAD, SAVE, SAVE_AS, CAPTURE, QUIT, PRINT }
+enum FileAction { OPEN, RELOAD, SAVE, SAVE_AS, CAPTURE, QUIT, PRINT, BLENDER }
 enum PanelMode { PINNED, AUTO_HIDE, HIDDEN }
 
 class LoadingArtwork extends TextureRect:
@@ -42,6 +44,7 @@ class LoadingArtwork extends TextureRect:
 		stretch_mode = STRETCH_SCALE if compact else STRETCH_KEEP_ASPECT_CENTERED
 		if compact:
 			custom_minimum_size = Vector2(90, 90)
+			size_flags_vertical = SIZE_SHRINK_CENTER
 			var image := ART.get_image()
 			var half_size := Vector2i(ART.get_size() * 0.5)
 			image.resize(half_size.x, half_size.y, Image.INTERPOLATE_LANCZOS)
@@ -279,6 +282,9 @@ var _hdri_dialog: FileDialog
 var _textures_dialog: FileDialog
 var _textures_button: Button
 var _save_dialog: FileDialog
+var _blender_dialog: FileDialog
+var _blender_cancel: Button
+var _active_blend: BlendMaterials
 var _print_options: ConfirmationDialog
 var _print_file: FileDialog
 var _print_pose: OptionButton
@@ -301,7 +307,10 @@ var _lighting_section: VBoxContainer
 var _material_page: VBoxContainer
 var _lighting_page: VBoxContainer
 var _inspector_tabs: Array[Button]
+enum InspectorTab { MATERIAL, LIGHTING, AI, INFO }
+
 var _info_panel: VBoxContainer
+var _ai_panel: VBoxContainer
 var _info_text: TextEdit
 var _info_report := ObjectInfo.new()
 var _info_export_dialog: FileDialog
@@ -362,6 +371,10 @@ var _windowed_mode := Window.MODE_WINDOWED
 var _loading_mask: ColorRect
 var _loading_title: Label
 var _loading_name: Label
+var _blend_step: Label
+var _blend_log: Label
+var _blend_started := 0
+var _blend_refresh_at := 0
 var _workers: Array[Thread]
 var _loading := false
 var _texture_cache := Stage.Materials.TextureCache.new()
@@ -444,6 +457,9 @@ func _ready() -> void:
 
 	_open_dialog = _dialog("Otevřít model", FileDialog.FILE_MODE_OPEN_FILE, "*.glb,*.gltf,*.wobview,*.json")
 	_open_dialog.file_selected.connect(_open_path)
+	_blender_dialog = _dialog("Vyber spustitelný soubor Blenderu", FileDialog.FILE_MODE_OPEN_FILE,
+		"*.exe" if OS.get_name() == "Windows" else "")
+	_blender_dialog.file_selected.connect(_save_blender_location)
 	_hdri_dialog = _dialog("Otevřít HDRI", FileDialog.FILE_MODE_OPEN_FILE, "*.hdr,*.exr ; Panorama HDRI")
 	_hdri_dialog.file_selected.connect(func(path: String): _load_hdri(path, true))
 	_textures_dialog = _dialog("Vyber složku s texturami", FileDialog.FILE_MODE_OPEN_DIR, "")
@@ -549,6 +565,8 @@ func _refresh_menu() -> void:
 	menu.add_item(tr("Uložit jako…"), FileAction.SAVE_AS, KEY_MASK_CTRL | KEY_MASK_SHIFT | KEY_S)
 	menu.add_item(tr("Uložit 4K PNG"), FileAction.CAPTURE, KEY_MASK_CTRL | KEY_E)
 	menu.add_item(tr("Exportovat pro 3D tisk…"), FileAction.PRINT)
+	menu.add_item(tr("Umístění Blenderu…"), FileAction.BLENDER)
+	menu.set_item_disabled(menu.get_item_index(FileAction.BLENDER), _loading)
 	menu.add_separator()
 	menu.add_item(tr("Konec"), FileAction.QUIT, KEY_MASK_CTRL | KEY_Q)
 	for id in [FileAction.RELOAD, FileAction.SAVE, FileAction.SAVE_AS, FileAction.CAPTURE, FileAction.PRINT]:
@@ -647,6 +665,7 @@ func _file_action(id: int) -> void:
 		FileAction.SAVE_AS: _show_view_save()
 		FileAction.CAPTURE: _show_capture()
 		FileAction.PRINT: _show_print_options()
+		FileAction.BLENDER: _show_blender_picker()
 		FileAction.QUIT: _request_quit()
 
 
@@ -1064,12 +1083,75 @@ func _make_scene_panel(parent: Container) -> void:
 	parent.add_child(_scene_panel)
 	_outline = SceneOutline.new()
 	_outline.item_chosen.connect(_scene_item_selected)
+	_outline.context_action.connect(_scene_context_action)
 	_scene_panel.add_child(_outline)
 	_outline.visibility_changed_for_mesh.connect(func(mesh: MeshInstance3D, state: bool):
 		if stage:
 			stage.set_part_visible(mesh, state)
 			_refresh_object_info()
 	)
+
+
+func _scene_context_action(action: int, kind: String, data: Variant) -> void:
+	if _loading or not stage.model:
+		return
+	var mesh: MeshInstance3D = data if kind == "mesh" else null
+	var surface := -1
+	if kind == "material" and int(data) >= 0 and int(data) < _editor_materials.targets.size():
+		var slot: Dictionary = _editor_materials.targets[int(data)]
+		mesh = slot.instance
+		surface = slot.surface
+	match action:
+		SceneOutline.Action.INFO:
+			focus_inspector(_material_section)
+			_select_inspector_tab(InspectorTab.INFO)
+		SceneOutline.Action.EDIT:
+			match kind:
+				"model": _choose_viewport_tool(1)
+				"mesh_group": focus_inspector(_parts)
+				"skeleton", "clip":
+					if not _animation_tools:
+						return
+					if stage._skeletons.is_empty():
+						_animation_tools._dispatch(AnimationTools.Action.RIG)
+					else:
+						if kind == "clip":
+							_choose_clip(int(data))
+						_animation_tools._open_motion_editor()
+				"animations": focus_inspector(_animation_controls)
+				_:
+					_select_inspector_tab(0)
+					_scene_item_selected(kind, data)
+		SceneOutline.Action.FRAME:
+			stage.frame()
+		SceneOutline.Action.VISIBILITY:
+			if kind == "skeleton":
+				_options.skeleton.button_pressed = not _options.skeleton.button_pressed
+			elif mesh:
+				stage.set_part_visible(mesh, not stage.is_part_visible(mesh))
+			elif kind == "mesh_group":
+				var show_parts: bool = not _outline._any_part_visible()
+				for instance: MeshInstance3D in stage.model.meshes:
+					stage.set_part_visible(instance, show_parts)
+			_outline.refresh_part_states()
+		SceneOutline.Action.ISOLATE:
+			if mesh:
+				stage.isolate(mesh, surface)
+				_refresh_part_actions()
+		SceneOutline.Action.SHOW_ALL:
+			_show_all_parts()
+		SceneOutline.Action.LOCK:
+			if mesh:
+				mesh.set_meta(&"wob_viewer_locked", not mesh.get_meta(&"wob_viewer_locked", false))
+				_editor_materials.select_slot(_editor_materials._picker.selected)
+			elif kind == "model":
+				stage.lock_model_transform(not stage.model_transform_locked)
+			_outline.refresh_part_states()
+		SceneOutline.Action.PLAY:
+			_choose_clip(int(data))
+			if stage.animation_player and not stage.animation_player.is_playing():
+				_toggle_play()
+	_refresh_object_info()
 
 
 func _scene_item_selected(kind: String, data: Variant) -> void:
@@ -1107,9 +1189,9 @@ func _start_viewer() -> void:
 		splash.add_child(artwork)
 		await get_tree().create_timer(0.85).timeout
 		splash.queue_free()
-	var tools := AnimationTools.new()
-	add_child(tools)
-	tools.attach(self)
+	_animation_tools = AnimationTools.new()
+	add_child(_animation_tools)
+	_animation_tools.attach(self)
 
 
 func _make_loading_mask() -> void:
@@ -1135,6 +1217,16 @@ func _make_loading_mask() -> void:
 	_loading_name = _label(text, "", 13, MUTED)
 	_loading_name.custom_minimum_size.x = 215
 	_loading_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_blend_step = _label(text, "", 13, WHITE)
+	_blend_step.custom_minimum_size.x = 335
+	_blend_step.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_blend_log = _label(text, "", 12, MUTED)
+	_blend_log.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_blend_log.mouse_filter = Control.MOUSE_FILTER_PASS
+	_blend_step.hide()
+	_blend_log.hide()
+	_blender_cancel = _button(text, "Zrušit převod", _cancel_blend)
+	_blender_cancel.hide()
 	_loading_mask.hide()
 
 
@@ -1166,6 +1258,9 @@ func _paint_loading() -> void:
 
 
 func _finish_loading() -> void:
+	_blend_step.hide()
+	_blend_log.hide()
+	_blender_cancel.hide()
 	_loading_mask.hide()
 	_loading = false
 	if _quit_after_load:
@@ -1175,6 +1270,7 @@ func _finish_loading() -> void:
 func _request_quit() -> void:
 	if _loading:
 		_quit_after_load = true
+		_cancel_blend()
 	else:
 		get_tree().quit()
 
@@ -1184,7 +1280,35 @@ func _notification(what: int) -> void:
 		_request_quit()
 
 
+func _cancel_blend() -> void:
+	if _active_blend:
+		_active_blend.cancel_conversion()
+		if is_instance_valid(_blender_cancel):
+			_blender_cancel.disabled = true
+
+
+func _refresh_blend_progress() -> void:
+	var now := Time.get_ticks_msec()
+	if now < _blend_refresh_at:
+		return
+	_blend_refresh_at = now + 250
+	var progress := _active_blend.conversion_progress()
+	var elapsed := int((now - _blend_started) / 1000.0)
+	var clock := "%02d:%02d" % [int(elapsed / 60.0), elapsed % 60]
+	var steps := [tr("Blender otevírá .blend"), tr("Blender vytváří dočasný GLB"), tr("Viewer načítá náhled GLB")]
+	var step: int = progress.phase
+	_blend_step.text = tr("Krok %d ze 3 · %s · %s") % [step + 1, steps[step], clock]
+	var detail: String = progress.detail
+	if progress.cancelled:
+		detail = tr("Zastavuji převod…")
+	elif detail.is_empty():
+		detail = tr("Zdrojová scéna → dočasný náhled GLB")
+	_blend_log.text = detail
+	_blend_log.tooltip_text = detail
+
+
 func _exit_tree() -> void:
+	_cancel_blend()
 	for worker: Thread in _workers:
 		worker.wait_to_finish()
 	_workers.clear()
@@ -1243,8 +1367,12 @@ func _make_timeline(parent: VBoxContainer) -> void:
 	_refresh_clips()
 
 
+var _transport_dock: PanelContainer
+
+
 func _make_transport(parent: VBoxContainer) -> void:
 	var dock := PanelContainer.new()
+	_transport_dock = dock
 	dock.add_theme_stylebox_override("panel", _box(PANEL, GOLD.darkened(0.36), 5, 18))
 	dock.custom_minimum_size.y = 214
 	parent.add_child(dock)
@@ -1384,19 +1512,23 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	column.add_child(tabs)
 	var group := ButtonGroup.new()
 	var active := UiGlyphs.active_tab()
-	for index in 3:
+	for index in 4:
 		var tab := Button.new()
-		tab.text = ["Materiál", "Osvětlení", ""][index]
-		tab.icon = UiGlyphs.texture(["layers", "sun", "info"][index], GOLD, 23)
-		if index == 2:
+		tab.text = ["Materiál", "Osvětlení", "AI", ""][index]
+		if index != InspectorTab.AI:
+			tab.icon = UiGlyphs.texture(["layers", "sun", "", "info"][index], GOLD, 23)
+		if index == InspectorTab.INFO:
 			tab.custom_minimum_size.x = 52.0
 			tab.tooltip_text = tr("Informace o objektu")
 			tab.accessibility_name = tr("Informace o objektu")
 			tab.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		elif index == InspectorTab.AI:
+			tab.custom_minimum_size.x = 43.0
+			tab.tooltip_text = "Návrhy pohybu pomocí AI"
 		else:
 			tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			tab.size_flags_horizontal = SIZE_EXPAND_FILL
-		tab.size_flags_stretch_ratio = 0.76 if index == 0 else 1.0
+		tab.size_flags_stretch_ratio = 0.76 if index == InspectorTab.MATERIAL else 1.0
 		tab.toggle_mode = true
 		tab.button_group = group
 		tab.add_theme_font_size_override("font_size", 16)
@@ -1409,7 +1541,16 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 		tab.pressed.connect(func(): _select_inspector_tab(index))
 		_inspector_tabs.append(tab)
 		tabs.add_child(tab)
-	_inspector_tabs[0].set_pressed_no_signal(true)
+	_inspector_tabs[InspectorTab.MATERIAL].set_pressed_no_signal(true)
+	var ai_scroll := ScrollContainer.new()
+	ai_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ai_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	ai_scroll.hide()
+	column.add_child(ai_scroll)
+	_ai_panel = VBoxContainer.new()
+	_ai_panel.size_flags_horizontal = SIZE_EXPAND_FILL
+	_ai_panel.add_theme_constant_override("separation", 9)
+	ai_scroll.add_child(_ai_panel)
 	_info_panel = VBoxContainer.new()
 	_info_panel.size_flags_vertical = SIZE_EXPAND_FILL
 	column.add_child(_info_panel)
@@ -1716,14 +1857,21 @@ func focus_inspector(control: Control) -> void:
 
 func _select_inspector_tab(index: int) -> void:
 	_inspector_tabs[index].set_pressed_no_signal(true)
-	_info_panel.visible = index == 2
-	_inspector_scroll.visible = index != 2
-	if index == 2:
+	_info_panel.visible = index == InspectorTab.INFO
+	(_ai_panel.get_parent() as Control).visible = index == InspectorTab.AI
+	_inspector_scroll.visible = index in [InspectorTab.MATERIAL, InspectorTab.LIGHTING]
+	if index == InspectorTab.INFO:
 		_refresh_object_info()
 		return
 	_material_page.visible = index == 0
 	_lighting_page.visible = index == 1
 	_inspector_scroll.scroll_vertical = 0
+
+
+func _show_ai_tab() -> void:
+	if _inspector_panel.mode != PanelMode.PINNED:
+		_set_panel_mode(_inspector_panel, PanelMode.PINNED, false)
+	_select_inspector_tab(InspectorTab.AI)
 
 
 func _refresh_object_info() -> void:
@@ -2117,7 +2265,7 @@ func _dialog(title: String, mode: FileDialog.FileMode, filter: String) -> FileDi
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
 	dialog.file_mode = mode
 	dialog.use_native_dialog = true
-	dialog.filters = PackedStringArray([filter])
+	dialog.filters = PackedStringArray() if filter.is_empty() else PackedStringArray([filter])
 	add_child(dialog)
 	return dialog
 
@@ -2233,6 +2381,8 @@ func _files_dropped(files: PackedStringArray) -> void:
 	if _loading or stage.capture_in_progress:
 		return
 	for path in files:
+		if _animation_tools and _animation_tools.handle_rig_drop(path):
+			return
 		var extension := path.get_extension().to_lower()
 		if extension in _model_extensions() or extension in ["wobview", "json"]:
 			_open_path(path)
@@ -2244,7 +2394,7 @@ func _files_dropped(files: PackedStringArray) -> void:
 
 
 func _model_extensions() -> PackedStringArray:
-	return PackedStringArray(["glb", "gltf", "fbx", "obj", "stl", "3mf"])
+	return PackedStringArray(["glb", "gltf", "fbx", "obj", "stl", "3mf", "blend"])
 
 
 func _picker_model_extensions() -> PackedStringArray:
@@ -2252,23 +2402,55 @@ func _picker_model_extensions() -> PackedStringArray:
 
 
 func _unsupported_drop_message() -> String:
-	return "Otevři GLB, glTF, FBX, OBJ, STL, 3MF, WOBVIEW, manifest vozu, HDR nebo EXR."
+	return "Otevři GLB, glTF, FBX, OBJ, STL, 3MF, BLEND, WOBVIEW, manifest vozu, HDR nebo EXR."
+
+
+func _show_blender_picker() -> void:
+	var current := BlendMaterials.find_blender(_saved_blender_location())
+	if not current.is_empty():
+		_blender_dialog.current_path = current
+	_blender_dialog.popup_centered_ratio(0.62)
+
+
+func _saved_blender_location() -> String:
+	var settings := ConfigFile.new()
+	settings.load(SETTINGS)
+	return str(settings.get_value("blender", "executable", ""))
+
+
+func _save_blender_location(path: String) -> void:
+	if not BlendMaterials.is_blender_file(path):
+		_feedback("Vyber přímo blender.exe nebo blender.", true)
+		return
+	var settings := ConfigFile.new()
+	settings.load(SETTINGS)
+	settings.set_value("blender", "executable", path)
+	if settings.save(SETTINGS) == OK:
+		_feedback("Blender nastaven. Soubory .blend můžeš otevřít nebo přetáhnout do okna.")
+	else:
+		_feedback("Umístění Blenderu nelze uložit.", true)
 
 
 func _model_importer(path: String) -> Stage.Materials:
 	match path.get_extension().to_lower():
+		"blend":
+			var converter := BlendMaterials.new()
+			converter.blender_path = BlendMaterials.find_blender(_saved_blender_location())
+			return converter
 		"fbx": return FbxMaterials.new()
 		"obj", "stl", "3mf": return PrintMaterials.new()
 	return Stage.Materials.new()
 
 
 func _model_file_bytes() -> int:
-	if stage.model is FbxMaterials or stage.model is PrintMaterials:
+	if stage.model is FbxMaterials or stage.model is PrintMaterials or stage.model is BlendMaterials:
 		return stage.model.file_bytes
 	return stage.model.source.bytes.size()
 
 
 func _original_materials_description() -> String:
+	if stage.model is BlendMaterials:
+		return tr("Náhled materiálů scény převedené Blenderem do GLB.")
 	if stage.model is FbxMaterials:
 		return tr("Vykreslení podle importovaných materiálů FBX.")
 	if stage.model is PrintMaterials:
@@ -2296,20 +2478,44 @@ func _open_path(path: String) -> bool:
 
 func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = null,
 		texture_directory := "", batch_export := false) -> bool:
-	if not _begin_loading(path.get_file(), path):
+	var importer := _model_importer(path)
+	var label := "Převádím scénu v Blenderu…" if importer is BlendMaterials else "Načítám…"
+	if not _begin_loading(path.get_file(), path, label):
 		return false
 	var load_started := Time.get_ticks_msec()
-	var importer := _model_importer(path)
+	if importer is BlendMaterials:
+		_active_blend = importer
+		_blend_started = load_started
+		_blend_refresh_at = 0
+		_refresh_blend_progress()
+		_blend_step.show()
+		_blend_log.show()
+		_blender_cancel.disabled = false
+		_blender_cancel.show()
 	importer.texture_directory = texture_directory
 	importer.texture_cache = _texture_cache
 	var loaded: Variant = await _run_worker(_prepare_model.bind(importer, path, manifest, not keep_lod_family))
 	var prepare_ms := Time.get_ticks_msec() - load_started
+	if importer is BlendMaterials:
+		if loaded is Dictionary and loaded.error.is_empty() and not importer.conversion_cancelled() \
+				and DisplayServer.get_name() != "headless":
+			_blend_refresh_at = 0
+			_refresh_blend_progress()
+			await _paint_loading()
+		_active_blend = null
+		if importer.conversion_cancelled():
+			_finish_loading()
+			_feedback("Převod Blenderu zrušen.")
+			return false
 	var error := tr("Načítání se nepodařilo spustit.")
 	if loaded is Dictionary:
 		error = stage.apply_prepared_model(loaded.model) if loaded.error.is_empty() else loaded.error
 	if not error.is_empty():
 		_finish_loading()
-		_feedback(error, true, PackedStringArray([path.get_file()]))
+		var details := PackedStringArray([path.get_file()])
+		if importer is BlendMaterials and not importer.blender_log.is_empty():
+			details.append(importer.blender_log.right(2500).strip_edges())
+		_feedback(error, true, details)
 		return false
 	_path = path
 	_texture_directory = texture_directory
@@ -2833,6 +3039,8 @@ func _set_animation_speed(value: Variant) -> void:
 func _process(_delta: float) -> void:
 	if not stage:
 		return
+	if _active_blend:
+		_refresh_blend_progress()
 	if _sky_picker.selected == Stage.CYCLE_SKY_MODE:
 		_refresh_cycle_clock()
 	if not stage.animation_player:
@@ -2985,8 +3193,8 @@ func _change_locale(index: int) -> void:
 	_refresh_panel_handle(_toolbar_panel)
 	_refresh_panel_handle(_inspector_panel)
 	_refresh_cut()
-	_inspector_tabs[2].tooltip_text = tr("Informace o objektu")
-	_inspector_tabs[2].accessibility_name = tr("Informace o objektu")
+	_inspector_tabs[InspectorTab.INFO].tooltip_text = tr("Informace o objektu")
+	_inspector_tabs[InspectorTab.INFO].accessibility_name = tr("Informace o objektu")
 	_refresh_object_info()
 	if stage.model:
 		var row := _parts.get_selected()
@@ -3004,6 +3212,7 @@ func _refresh_dialogs() -> void:
 	_log_dialog.ok_button_text = tr("Zavřít")
 	_log_copy.text = tr("Zkopírovat protokol")
 	_open_dialog.title = tr("Otevřít model")
+	_blender_dialog.title = tr("Vyber spustitelný soubor Blenderu")
 	var model_patterns := PackedStringArray()
 	for extension in _picker_model_extensions():
 		model_patterns.append("*." + extension)
@@ -3024,7 +3233,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
-	if key == KEY_ESCAPE and _panel_menu_owner != null:
+	if key == KEY_ESCAPE and _active_blend:
+		_cancel_blend()
+	elif key == KEY_ESCAPE and _panel_menu_owner != null:
 		_dismiss_panel_menu()
 	elif key == KEY_F11 or (key == KEY_ESCAPE and get_window().mode == Window.MODE_FULLSCREEN):
 		if DisplayServer.get_name() != "headless":

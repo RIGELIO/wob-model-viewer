@@ -21,11 +21,16 @@
 
 Když je po otevření povrch bílý, projdi **Materiály a diagnostika**. Viewer zkouší názvy textur u modelu a nejvýše dvě úrovně nad ním. Chybějící mapy můžeš doplnit přes **Načíst textury…**. Herní textury a shadery lze přiřadit také z místní kolekce `_materialy-z-hry` s indexem a složkou `assets`.
 
+## Otevření scény Blenderu
+
+Přetáhni .blend do okna stejně jako GLB. Potřebuješ místní Blender, případně zvol jeho spustitelný soubor přes **Soubor → Umístění Blenderu…**. Viewer převede aktivní scénu do dočasného GLB. Pro složité materiály a modifikátory zkontroluj výstrahy v protokolu.
+
 ## Kamera, scéna a vrstvy
 
 - Tažením levým tlačítkem otáčíš kolem modelu. Pravé nebo prostřední tlačítko posouvá pohled. Kolečkem měníš přiblížení.
 - **F** zarámuje objekt a kliknutí na stěnu orientační kostky nastaví směr kamery. **F11** přepne celou obrazovku. V horní liště pohledu jde zvolit perspektivu nebo pravoúhlou projekci.
 - Vlevo rozbal objekt a pak skupinu sítí. Zaškrtávátko u vrstvy ovládá její viditelnost. Skupina materiálů obsahuje povrchy a jejich sloty. Strom dále nabízí kostru a klipy, pokud je obsahuje načtený soubor.
+- Pravým tlačítkem na řádku otevřeš nabídku pro úpravy, informace, skrytí nebo izolaci. Zámek modelu chrání transformaci. Zámek sítě chrání její materiálové úpravy a viditelnost se ovládá zvlášť.
 - Zobrazení panelů ovládá nabídka **Okno**. Při automatickém skrytí lze panel znovu zobrazit u příslušného okraje.
 
 ## Informace o objektu
@@ -70,6 +75,17 @@ U texturovaného materiálu první změna základní barvy zapne **Plnou barvu**
 2. Zapni **Výřez** a označ začátek a konec na pravítku pod posuvníkem. Úsek lze také vybrat tažením. **Smyčka** opakuje výřez. Po jejím vypnutí se přehrávání zastaví na jeho konci.
 3. **Model → Editor pohybu** umožňuje vybírat klouby, zkoušet úpravy a připínat značky ke kostem. **Analyzovat pohyb** hledá problémy s kontaktem chodidel, skoky rotací a návazností při opakování. Výběr nálezu nastaví čas přehrávání.
 4. Chceš-li GIF, nastav **Model → Rozsah animace**, FPS a rozlišení a použij **Export animace GIF**. Export používá vlastní interval. Přiložený kodér `wob-gif` nebo `wob-gif.exe` ponech vedle programu.
+
+## Vytvoření kostry a animace
+
+U modelu bez kostry otevři **Model → Kostra a animace…**. Model můžeš přetáhnout z disku do 3D pohledu.
+
+1. Vyber šablonu **Člověk** nebo **Čtyřnožec**, případně usazení podle záchytných bodů. V prázdné kostře klikni na **Přidat kloub** a umísti ho v náhledu.
+2. Klouby doladíš tažením z více pohledů. S volbou **Posun celé kostry** táhneš za libovolný kloub. **Zkušební póza** připraví náhled ohybu sítě a odemkne klipy.
+3. Vyber předlohu nebo prázdný klip, nastav délku a klikni na **Vytvořit**. Vyber kloub, nastav čas na ose a použij **Nastavit rotaci klíče**. Klíč přetáhneš tažením za kosočtverec. Návrh pohybu `.wobmotion` lze přetáhnout do pohledu se zapnutou zkušební pózou.
+4. **Uložit návrh kostry** uchová klouby, váhy a klipy v souboru `.wobrig`. **Exportovat GLB** vytvoří nový model s kostrou a vytvořenými klipy.
+
+**Lokální AI · Qwen3 4B** je volitelná. V běžící Ollamě jednou stáhni model příkazem `ollama pull qwen3:4b`. Otevři záložku **AI** mezi Osvětlením a informacemi, zapni přepínač a vyber roli **Animátor**, **Korektor klipu** nebo **Kontrola smyčky**. Napiš zadání a zvol **Vytvořit návrh pohybu**. Viewer posílá na místní adresu `127.0.0.1:11434` zadání, názvy kloubů a schéma klipu. Klíče vybraného klipu připojí po zapnutí **Povolit použití vybraného klipu**. Výsledek ověří a přidá jako nový klip k doladění. Vypnutí přepínače zruší probíhající požadavek Vieweru. [Qwen3 4B](https://ollama.com/library/qwen3:4b) · [Ollama a místní režim](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
 ## Terminál v aplikaci
 

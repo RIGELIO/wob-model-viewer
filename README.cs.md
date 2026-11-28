@@ -1,10 +1,19 @@
 # WoB Model Viewer
 
-[English guide](README.md) · [Podrobný tutoriál](docs/tutorial.cs.md) · [Wars of Bohemia](https://warsofbohemia.com/)
+[English guide](README.md) · [Podrobný tutoriál](docs/tutorial.cs.md) · [AI a PowerShell](docs/ai-powershell.cs.md) · [Wars of Bohemia](https://warsofbohemia.com/)
 
-Offline desktopový prohlížeč GLB, glTF a FBX pro kontrolu geometrie, materiálů a animací. Podporuje původní shadery postav a sdílené atlasy Wars of Bohemia.
+Offline desktopový prohlížeč GLB, glTF, FBX, OBJ, STL a 3MF pro kontrolu geometrie, materiálů a animací. Podporuje původní shadery postav a sdílené atlasy Wars of Bohemia.
 
-![Prázdné studio se stromem scény, orientační kostkou, inspektorem a časovou osou](screenshots/studio-workspace.png)
+![Robot Studio Courier s upravitelnými klouby a klíči na časové ose](screenshots/viewer-158-rig.png)
+
+## Novinky ve verzi 1.5.8
+
+- Přetáhni scénu Blenderu do Vieweru. Místní Blender připraví dočasný GLB a Viewer mezitím zobrazí krok, uplynulý čas a zprávu z exportu. Zrušením převodu se vrátíš k původně otevřenému modelu.
+- Začni lidskou nebo čtyřnohou šablonou kostry, případně přidej klouby ručně. Prohlédni si zkušební pózu s váhami, založ klip z předlohy a uprav klíče rotace na časové ose. Práci ulož jako `.wobrig` nebo vyexportuj do nového GLB s kostrou a klipy.
+- V záložce **AI** lze volitelně navrhovat pohyb přes místní Ollamu. Přes PowerShell lze spouštět reporty, analýzu animace, GIF i 4K PNG ze skriptu nebo z místní relace Claude Code, Codexu či Antigravity.
+- Pravým tlačítkem ve stromu scény otevřeš akce pro izolaci, viditelnost, zámek nebo informace o vybrané položce. Krokování a konce smyček pracují i s krátkými klipy a necelými délkami snímku.
+
+[Přehled změn, screenshoty a GIFy](docs/releases/1.5.8.md#česky)
 
 ## Den a noc
 
@@ -14,7 +23,7 @@ Offline desktopový prohlížeč GLB, glTF a FBX pro kontrolu geometrie, materi�
 
 ## Stažení a spuštění
 
-V [nejnovějším vydání](https://github.com/RIGELIO/wob-model-viewer/releases/latest) najdeš instalační EXE pro **Windows x86-64** a balíček `.deb` pro **Debian a Ubuntu x86-64**. Balíček otevři ve správci balíčků nebo použij `sudo apt install ./wob-model-viewer_1.5.7_amd64.deb`. Vyber přenosný ZIP pro svůj systém. Po rozbalení spusť **WoB Model Viewer.exe** ve Windows nebo **wob-model-viewer** v Linuxu. Pokud linuxový rozbalovací nástroj odebral oprávnění ke spuštění, obnov je příkazem `chmod +x wob-model-viewer wob-gif`. Vše potřebné ke spuštění je v balíčku. Použij aktuální grafický ovladač.
+V [nejnovějším vydání](https://github.com/RIGELIO/wob-model-viewer/releases/latest) najdeš instalační EXE pro **Windows x86-64** a balíček `.deb` pro **Debian a Ubuntu x86-64**. Balíček otevři ve správci balíčků nebo použij `sudo apt install ./wob-model-viewer_1.5.8_amd64.deb`. Vyber přenosný ZIP pro svůj systém. Po rozbalení spusť **WoB Model Viewer.exe** ve Windows nebo **wob-model-viewer** v Linuxu. Pokud linuxový rozbalovací nástroj odebral oprávnění ke spuštění, obnov je příkazem `chmod +x wob-model-viewer wob-gif`. Vše potřebné ke spuštění je v balíčku. Použij aktuální grafický ovladač.
 
 Instalátor Windows a balíček DEB v Linuxu automaticky zaregistrují **.glb**, **.gltf**, **.fbx**, **.obj**, **.stl**, **.3mf** a **.wobview**. Pro otevírání dvojklikem zvol **WoB Model Viewer** ve výchozích aplikacích systému nebo přes **Otevřít v programu**. Instalátor Windows nastaví Viewer pro dosud neregistrované pohledy `.wobview` a na poslední stránce nabídne otevření nastavení výchozích aplikací. U přenosné verze spusť ve Windows **Register-FileTypes.cmd** nebo v Linuxu `sh register-file-types.sh`. Linuxový skript používá `shared-mime-info` a `desktop-file-utils`. Po přemístění přenosné aplikace registraci zopakuj.
 

@@ -314,3 +314,267 @@ msgstr "Choose a valid interval of up to 900 samples in Animation Range."
 
 msgid "%s · %.3f–%.3f s · %d FPS · %d nálezů"
 msgstr "%s · %.3f–%.3f s · %d FPS · %d findings"
+
+msgid "Kostra a animace…"
+msgstr "Rig & Animation…"
+
+msgid "Model už má kostru. Úpravy existujícího klipu najdeš v Editoru pohybu."
+msgstr "This model already has a skeleton. Open Motion Editor to edit an existing clip."
+
+msgid "Otevři model"
+msgstr "Open a model"
+
+msgid "Přetáhni model z disku do 3D pohledu nebo ho otevři ze souboru."
+msgstr "Drag a model from disk into the 3D view or open a file."
+
+msgid "1  Vytvořit kostru"
+msgstr "1  Build the rig"
+
+msgid "Vyber šablonu a dolaď ji, nebo postupně označ záchytné body v 3D pohledu."
+msgstr "Choose a template or mark the landmarks in the 3D view."
+
+msgid "Usadit člověka podle bodů"
+msgstr "Fit a human with landmarks"
+
+msgid "Usadit čtyřnožce podle bodů"
+msgstr "Fit a quadruped with landmarks"
+
+msgid "Zrušit označování"
+msgstr "Cancel landmark placement"
+
+msgid "2  Doladit klouby a váhy"
+msgstr "2  Adjust joints and weights"
+
+msgid "Posun celé kostry"
+msgstr "Move whole skeleton"
+
+msgid "3  Vytvořit a upravit klip"
+msgstr "3  Create and edit a clip"
+
+msgid "Zapni zkušební pózu ve druhém kroku. Pak vyber klip a přidej klíče na časové ose."
+msgstr "Start the test pose in step two. Then choose a clip and add keys on the timeline."
+
+msgid "4  Uložit a exportovat"
+msgstr "4  Save and export"
+
+msgid "Návrh .wobrig uchová klouby, váhy i klipy. Export vytvoří nový soubor GLB."
+msgstr "The .wobrig draft keeps joints, weights and clips. Export writes a new GLB."
+
+msgid "Exportovat GLB"
+msgstr "Export GLB"
+
+msgid "Zavřít nástroje kostry"
+msgstr "Close rig tools"
+
+msgid "Označ v náhledu: %s"
+msgstr "Mark in the viewport: %s"
+
+msgid "Táhni za libovolný kloub a posuneš celou kostru."
+msgstr "Drag any joint to move the whole skeleton."
+
+msgid "Tažením v náhledu posuň kloub. Při změně pohledu můžeš doladit hloubku."
+msgstr "Drag a joint in the viewport. Change the view to adjust its depth."
+
+msgid "Nové záchytné body nahradí rozpracovaný návrh. Pokračovat?"
+msgstr "Replace the current draft with the fitted rig?"
+
+msgid "hlavu"
+msgstr "the head"
+
+msgid "pánev"
+msgstr "the pelvis"
+
+msgid "jedno rameno"
+msgstr "one shoulder"
+
+msgid "ruku na stejné straně"
+msgstr "the hand on the same side"
+
+msgid "chodidlo na stejné straně"
+msgstr "the foot on the same side"
+
+msgid "hruď"
+msgstr "the chest"
+
+msgid "přední tlapku"
+msgstr "a front paw"
+
+msgid "zadní tlapku"
+msgstr "a rear paw"
+
+msgid "Nejdřív otevři model bez vložené kostry."
+msgstr "Open a model without an embedded rig first."
+
+msgid "Před importem pohybu zapni zkušební pózu."
+msgstr "Start the test pose before importing motion."
+
+msgid "Tažením přesuň klíč vybraného kloubu. Kliknutím nastav čas."
+msgstr "Drag a key for the selected joint. Click to seek."
+
+msgid "Prázdný klip"
+msgstr "Empty clip"
+
+msgid "Klid"
+msgstr "Idle"
+
+msgid "Chůze"
+msgstr "Walk"
+
+msgid "Běh / klus"
+msgstr "Run / trot"
+
+msgid "Dřep"
+msgstr "Crouch"
+
+msgid "Skok"
+msgstr "Jump"
+
+msgid "Vytvořit"
+msgstr "Create"
+
+msgid "Smazat klip"
+msgstr "Delete clip"
+
+msgid "Smyčka klipu"
+msgstr "Loop clip"
+
+msgid "Nastavit rotaci klíče"
+msgstr "Set rotation key"
+
+msgid "Smazat klíč"
+msgstr "Delete key"
+
+msgid "Otevřít návrh pohybu…"
+msgstr "Open motion draft…"
+
+msgid "Lokální AI · Qwen3 4B"
+msgstr "Local AI · Qwen3 4B"
+
+msgid "Vyžaduje místní Ollamu a stažený model qwen3:4b."
+msgstr "Requires local Ollama and a downloaded qwen3:4b model."
+
+msgid "Navrhnout pohyb ze zadání…"
+msgstr "Propose motion from a prompt…"
+
+msgid "Generovat přes místní Ollamu."
+msgstr "Generate using local Ollama."
+
+msgid "Vyber předlohu nebo založ prázdný klip."
+msgstr "Choose a preset or start an empty clip."
+
+msgid "Vyber kloub v náhledu. Čas nastav na ose a klíč po ní přesuň tažením."
+msgstr "Select a joint in the viewport. Click the ruler to seek or drag a key to move it."
+
+msgid "Kloub: %s · klíče v klipu: %d"
+msgstr "Joint: %s · keys in clip: %d"
+
+msgid "Návrh pohybu nelze načíst. Ověř formát a názvy kloubů."
+msgstr "Cannot load the motion draft. Check its format and joint names."
+
+msgid "Klip přidán do návrhu."
+msgstr "Clip added to the draft."
+
+msgid "Nový klip"
+msgstr "New clip"
+
+msgid "Název klipu"
+msgstr "Clip name"
+
+msgid "Délka klipu"
+msgstr "Clip duration"
+
+msgid "Klip nelze přidat. Ověř název a limit počtu klipů."
+msgstr "Cannot add the clip. Check the name and the clip limit."
+
+msgid "Rotace kloubu v aktuálním snímku"
+msgstr "Joint rotation on the current frame"
+
+msgid "Klip už dosáhl limitu klíčů."
+msgstr "The clip has reached its keyframe limit."
+
+msgid "Smazat tento klip a jeho klíče z návrhu?"
+msgstr "Delete this clip and its keys from the draft?"
+
+msgid "Do místní Ollamy odešlu zadání, názvy kloubů a schéma klipu. Návrh se otevře v náhledu."
+msgstr "Send the prompt, joint names and clip schema to local Ollama. The result opens in the preview."
+
+msgid "Například: Pokrč kolena, zvedni pravou ruku a vrať se do klidu."
+msgstr "Example: bend the knees, raise the right arm, then return to idle."
+
+msgid "Zadání musí obsahovat 1 až 1500 znaků."
+msgstr "Enter a prompt between 1 and 1500 characters."
+
+msgid "Nelze se spojit s místní Ollamou."
+msgstr "Could not connect to local Ollama."
+
+msgid "Ollama připravuje návrh pohybu…"
+msgstr "Ollama is preparing a motion draft…"
+
+msgid "Model qwen3:4b chybí. V Ollamě spusť příkaz: ollama pull qwen3:4b"
+msgstr "qwen3:4b is missing. Run ollama pull qwen3:4b to download it."
+
+msgid "Místní Ollama neodpověděla. Zkontroluj, zda běží."
+msgstr "Local Ollama did not respond. Check that it is running."
+
+msgid "AI vrátila neplatný klip. Zkus kratší zadání nebo konkrétní klouby."
+msgstr "AI returned an invalid clip. Try a shorter prompt or specific joints."
+
+msgid "Klip přehraješ a klíče upravíš na časové ose dole."
+msgstr "Play the clip and edit keys on the timeline below."
+
+msgid "Návrhy pohybu pomocí AI"
+msgstr "AI motion proposals"
+
+msgid "Návrh pomocí AI"
+msgstr "AI motion proposal"
+
+msgid "Animátor"
+msgstr "Animator"
+
+msgid "Navrhne nový klip podle zadání a vybere případnou předlohu."
+msgstr "Proposes a new clip from the prompt and picks a preset when useful."
+
+msgid "Korektor klipu"
+msgstr "Clip editor"
+
+msgid "Navrhne přirozenější načasování a rotace pro vybraný klip."
+msgstr "Suggests more natural timing and rotations for the selected clip."
+
+msgid "Kontrola smyčky"
+msgstr "Loop editor"
+
+msgid "Připraví upravený klip s plynulejší návazností začátku a konce."
+msgstr "Proposes an edited clip with a smoother transition between the end and start."
+
+msgid "Povolit použití vybraného klipu"
+msgstr "Allow the selected clip"
+
+msgid "Přístup: zadání, názvy kloubů a povolené předlohy. Vybraný klip se připojí jen s tvým souhlasem."
+msgstr "Access: prompt, joint names and allowed presets. The selected clip is included only with your permission."
+
+msgid "Nástroje: návrh předlohy, délky, smyčky a rotačních klíčů. Výstup Viewer ověří a otevře jako samostatný klip."
+msgstr "Tools: propose a preset, duration, loop and rotation keys. Viewer validates the output and opens it as a separate clip."
+
+msgid "Přístup k souborům a spouštění příkazů: žádný."
+msgstr "File access and command execution: none."
+
+msgid "Vytvořit návrh pohybu"
+msgstr "Create motion proposal"
+
+msgid "Otevři model bez kostry a zapni zkušební pózu v nástrojích kostry."
+msgstr "Open an unrigged model and start a test pose in the rig tools."
+
+msgid "Pro návrh pohybu nejprve ukonči úpravu vah."
+msgstr "Exit weight editing before proposing motion."
+
+msgid "Zapni lokální AI. V Ollamě musí být stažený model qwen3:4b."
+msgstr "Enable local AI. Download qwen3:4b in Ollama first."
+
+msgid "Vyber klip a povol jeho použití pro tuto úlohu."
+msgstr "Select a clip and allow this role to use it."
+
+msgid "Vybraný klip má příliš mnoho klíčů pro místní AI."
+msgstr "The selected clip has too many keys for local AI."
+
+msgid "Návrh přidán. Klip si můžeš přehrát na časové ose dole."
+msgstr "Proposal added. Play the clip on the timeline below."

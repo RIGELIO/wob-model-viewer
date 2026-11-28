@@ -2,12 +2,14 @@
 extends RefCounted
 
 const FORMAT := "wob-rig"
-const VERSION := 3
+const VERSION := 4
+const RigClip = preload("res://tools/rig_clip.gd")
 const MAX_JOINTS := 128
 const MAX_BYTES := 8388608
 
 var joints: Array[Dictionary] = []
 var weights: Dictionary[Vector3i, Dictionary]
+var clips: Array[Dictionary] = []
 
 
 static func fit(kind: int, bounds: AABB) -> RefCounted:
@@ -48,6 +50,39 @@ static func fit(kind: int, bounds: AABB) -> RefCounted:
 	return draft
 
 
+func joint_names() -> PackedStringArray:
+	var names := PackedStringArray()
+	for joint in joints:
+		names.append(joint.name)
+	return names
+
+
+func fit_landmarks(landmarks: Dictionary, center_x: float) -> void:
+	var constraints := landmarks.duplicate()
+	for bone: String in landmarks:
+		if not bone.ends_with("_L"):
+			continue
+		var point: Vector3 = landmarks[bone]
+		point.x = 2.0 * center_x - point.x
+		constraints[bone.trim_suffix("_L") + "_R"] = point
+	var originals := {}
+	for joint in joints:
+		originals[joint.name] = joint.point
+	for joint in joints:
+		if constraints.has(joint.name):
+			joint.point = constraints[joint.name]
+			continue
+		var offset := Vector3.ZERO
+		var total := 0.0
+		for bone: String in constraints:
+			var original: Vector3 = originals[bone]
+			var weight := 1.0 / maxf(0.000000000001, original.distance_squared_to(joint.point))
+			offset += (constraints[bone] - original) * weight
+			total += weight
+		if total > 0.0:
+			joint.point += offset / total
+
+
 func add_joint(parent: int, point: Vector3) -> int:
 	if joints.size() >= MAX_JOINTS or parent < -1 or parent >= joints.size() or not point.is_finite():
 		return -1
@@ -65,7 +100,12 @@ func rename_joint(index: int, label: String) -> bool:
 	for other in range(joints.size()):
 		if other != index and joints[other].name == label:
 			return false
+	var previous: String = joints[index].name
 	joints[index].name = label
+	for clip in clips:
+		for key: Dictionary in clip.keys:
+			if key.bone == previous:
+				key.bone = label
 	return true
 
 
@@ -84,7 +124,7 @@ func save(path: String, model_name: String) -> Error:
 			edit["identity"] = row.identity
 		edits.append(edit)
 	var contents := JSON.stringify({"format": FORMAT, "version": VERSION, "model": model_name,
-		"joints": data, "vertex_weights": edits}, "\t", true, true)
+		"joints": data, "vertex_weights": edits, "clips": clips}, "\t", true, true)
 	if contents.to_utf8_buffer().size() > MAX_BYTES:
 		return ERR_OUT_OF_MEMORY
 	var temporary := path + ".tmp-" + str(Time.get_ticks_usec())
@@ -110,7 +150,7 @@ static func read(path: String, model_name: String) -> RefCounted:
 	if not data is Dictionary or data.get("format") != FORMAT or data.get("model") != model_name:
 		return null
 	var version: Variant = data.get("version")
-	if version != 1 and version != 2 and version != VERSION:
+	if version != 1 and version != 2 and version != 3 and version != VERSION:
 		return null
 	var values: Variant = data.get("joints")
 	if not values is Array or values.is_empty() or values.size() > MAX_JOINTS:
@@ -140,6 +180,14 @@ static func read(path: String, model_name: String) -> RefCounted:
 	for edit: Variant in edits:
 		if not edit is Dictionary or not _read_weight_row(draft, edit):
 			return null
+	var clips_data: Variant = data.get("clips", [])
+	if not clips_data is Array or clips_data.size() > RigClip.MAX_CLIPS:
+		return null
+	for entry: Variant in clips_data:
+		var clip := RigClip.validate(entry, draft.joint_names())
+		if clip.is_empty():
+			return null
+		draft.clips.append(clip)
 	return draft
 
 

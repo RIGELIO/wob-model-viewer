@@ -83,9 +83,9 @@ func _ready() -> void:
 	color_row.add_child(_color)
 	_sampler = Button.new()
 	_sampler.toggle_mode = true
-	_sampler.icon = UiGlyphs.texture("dropper", Color("#d8c7ad"), 19)
+	_sampler.icon = UiGlyphs.texture("dropper", Color("#ead3ad"), 23)
 	_sampler.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_sampler.custom_minimum_size.x = 34
+	_sampler.custom_minimum_size.x = 38
 	_sampler.tooltip_text = "Vzít barvu z náhledu"
 	_sampler.toggled.connect(func(armed: bool):
 		Input.set_default_cursor_shape(Input.CURSOR_CROSS if armed else Input.CURSOR_ARROW)
@@ -176,16 +176,17 @@ func _show_selected(_index: int) -> void:
 	_name.text = slot.get("label", tr("Bez materiálu"))
 	_type.text = tr("Materiál PBR") if pbr else (tr("Produkční shader") if material else "")
 	_cancel_sample()
-	_color.disabled = not pbr
-	_sampler.disabled = not pbr
+	var editable: bool = pbr != null and not slot.instance.get_meta(&"wob_viewer_locked", false)
+	_color.disabled = not editable
+	_sampler.disabled = not editable
 	_color.color = pbr.albedo_color if pbr else Color("#6b645b")
-	_solid_color.disabled = not pbr
+	_solid_color.disabled = not editable
 	_solid_color.set_pressed_no_signal(slot.get("solid_color", false))
-	_roughness.editable = pbr != null
-	_metallic.editable = pbr != null
+	_roughness.editable = editable
+	_metallic.editable = editable
 	_roughness.set_value_no_signal(pbr.roughness if pbr else 0.0)
 	_metallic.set_value_no_signal(pbr.metallic if pbr else 0.0)
-	_normal.disabled = not pbr
+	_normal.disabled = not editable
 	_normal.text = tr("Normálová mapa") if pbr and pbr.normal_texture else tr("(žádná)")
 	_update_preview(pbr)
 
@@ -241,7 +242,7 @@ func _apply_color_mode(slot: Dictionary, enabled: bool) -> void:
 
 func _editable() -> BaseMaterial3D:
 	var slot := _target()
-	if slot.is_empty() or not is_instance_valid(slot.instance):
+	if slot.is_empty() or not is_instance_valid(slot.instance) or slot.instance.get_meta(&"wob_viewer_locked", false):
 		return null
 	if not slot.has("preview_material"):
 		var instance: MeshInstance3D = slot.instance

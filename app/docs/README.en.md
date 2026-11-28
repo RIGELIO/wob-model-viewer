@@ -16,6 +16,12 @@ Setup displays the installation terms and MIT license. Updates and uninstall pro
 
 To update on Windows, download and run the newer setup. It detects the registered installation, shows its version and updates the existing folder with your settings intact. Running the same version again reinstalls it in place. To update a portable copy in a different folder, extract the new portable ZIP. On Linux, install the newer DEB through the package manager to upgrade the installed package.
 
+## Preview a Blender file
+
+Drop a .blend file into the window or choose **File → Open…**. Viewer uses local Blender from PATH or a standard Windows installation. Set a custom path with **File → Blender executable…**. Blender converts the active scene to a temporary GLB and leaves the source file intact. **Cancel conversion** keeps the model currently open in the viewer.
+
+The preview includes objects supported by Blender's glTF export, including standard PBR materials, rigs and exportable animations. Some material nodes, simulations and modifiers can look different. Conversion warnings appear in the Viewer log.
+
 ## Learn the viewer
 
 Open **Help → Step-by-step Guide** for six interactive lessons. The **View**, **Animation** and **Model** menus open the relevant controls. The inspector on the right contains playback settings, materials, lighting, display and active editing tools. Use the Scene tree on the left to show or hide meshes and select materials, skeletons and clips. The bottom timeline has previous frame, play, next frame, speed and loop controls.
@@ -34,7 +40,14 @@ Add `--recursive` to include subfolders. Use `"--summary-csv=D:\Exports\inventor
 
 Viewer 1.5 is free and runs offline without an account or activation. Use **Model → Motion Editor** on an animated skeleton to select joints, step frames, preview changes and attach drawing marks. **Analyze Motion** checks the chosen clip for foot contact, rotation spikes and loop continuity. Select a finding to move to its position on the timeline. **Export report and edits** saves the results to JSON.
 
-Use **Model → Draft a new skeleton** on an unrigged model. Start with a human or quadruped template, or choose **Add joint** and click in the viewport. Select and drag your joints to adjust them. Save a `.wobrig` draft to continue later and use a separate GLB for export.
+For an unrigged model, open **Model → Rig & Animation…**. Drop your model from disk into the 3D view.
+
+1. Pick **Human** or **Quadruped**, or fit the template using landmarks. With an empty skeleton, choose **Add joint** and click in the viewport.
+2. Drag joints to fit them from different views. Enable **Move whole skeleton** to move it by dragging any joint. Start the **Test pose** to check mesh deformation and unlock clips.
+3. Create an empty clip or choose a preset and set its duration. Select a joint, seek on the ruler and choose **Set rotation key**. Drag a diamond to move its key. You can drop a motion draft with extension `.wobmotion` into the view while the test pose is active.
+4. **Save skeleton draft** stores the joints, weights and clips in a `.wobrig` file. **Export GLB** creates a new model with the rig and the authored clips.
+
+**Local AI · Qwen3 4B** is optional. With Ollama running, download its model once with `ollama pull qwen3:4b`. Open the **AI** tab next to Lighting, enable the switch and choose **Animator**, **Clip editor** or **Loop editor**. Enter a prompt and click **Create motion proposal**. Viewer sends the prompt, joint names and clip schema to `127.0.0.1:11434`. Viewer includes the selected clip's keys when you enable **Allow the selected clip**. It validates the result and adds it as a new editable clip. Turning the switch off cancels the pending request in Viewer. [Qwen3 4B](https://ollama.com/library/qwen3:4b) · [Ollama local-only mode](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
 Use **Model → Animation Range** to set the interval, frame rate and output size before choosing **Export animation GIF**. Keep the included GIF encoder beside the portable executable.
 

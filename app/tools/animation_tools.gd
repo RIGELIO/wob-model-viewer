@@ -5,6 +5,8 @@ const MotionEditor = preload("res://tools/motion_editor.gd")
 const MotionReview = preload("res://tools/motion_review.gd")
 const Jobs = preload("res://tools/agent_jobs.gd")
 const InfoCli = preload("res://tools/info_cli.gd")
+const UiGlyphs = preload("res://ui_glyphs.gd")
+const RigWorkflow = preload("res://tools/rig_workflow.gd")
 const RigEditor = preload("res://tools/rig_editor.gd")
 const RigGlbExport = preload("res://tools/rig_glb_export.gd")
 enum Action { EDIT, RANGE, ANALYZE, FINDINGS, GIF, REPORT, RIG }
@@ -13,17 +15,25 @@ var viewer: Control
 var _menu: MenuButton
 var _editor: MotionEditor
 var _rig_editor: RigEditor
-var _rig_tools: HFlowContainer
+var _rig_workflow: RigWorkflow
+var _rig_whole: CheckButton
+var _guide_cancel: Button
+var _rig_fit: HFlowContainer
+var _rig_check: VBoxContainer
+var _rig_create: VBoxContainer
+var _rig_dock: PanelContainer
+var _rig_clip_hint: Label
+var _rig_save: HFlowContainer
+var _rig_intro: VBoxContainer
+var _rig_export: Button
 var _rig_selection: Label
 var _rig_file: FileDialog
 var _rig_preview_button: Button
 var _rig_pose_controls: HBoxContainer
-var _rig_motion_options: OptionButton
 var _rig_motion_play: Button
 var _rig_motion_slider: HSlider
 var _rig_motion_speed: SpinBox
 var _rig_motion_time: Label
-var _rig_motion_step: HBoxContainer
 var _rig_weight_toggle: CheckButton
 var _rig_weight_controls: HBoxContainer
 var _rig_weight_bone: OptionButton
@@ -186,12 +196,12 @@ func _refresh_menu() -> void:
 		list.add_item(tr("Export animace GIF"), Action.GIF)
 	list.add_item(tr("Export reportu a úprav"), Action.REPORT)
 	list.add_separator()
-	list.add_item(tr("Navrhnout novou kostru"), Action.RIG)
+	list.add_item(tr("Kostra a animace…"), Action.RIG)
 	for id in [Action.EDIT, Action.RANGE, Action.ANALYZE, Action.FINDINGS, Action.GIF, Action.REPORT]:
 		var index := list.get_item_index(id)
 		if index >= 0:
 			list.set_item_disabled(index, busy or player == null)
-	list.set_item_disabled(list.get_item_index(Action.RIG), busy or not viewer.stage.model)
+	list.set_item_disabled(list.get_item_index(Action.RIG), busy)
 
 
 func _dispatch(id: int) -> void:
@@ -208,20 +218,23 @@ func _dispatch(id: int) -> void:
 		Action.GIF: _choose_save(Action.GIF, "*.gif", "gif")
 		Action.REPORT: _choose_save(Action.REPORT, "*.json", "json")
 		Action.RIG:
-			if viewer.stage._skeletons.is_empty():
-				_set_rig_mode(not _rig_editor.visible)
+			if not viewer.stage._skeletons.is_empty():
+				_show_message("Kostra a animace…", tr("Model už má kostru. Úpravy existujícího klipu najdeš v Editoru pohybu."))
 			else:
-				_show_message("Navrhnout novou kostru", tr("Model už má kostru. Pro výběr a úpravy jeho kostí použij Editor pohybu."))
+				_set_rig_mode(true)
 
 
 func _sync_model() -> void:
 	if _model != viewer.stage.model:
+		var keep_workflow: bool = _rig_editor.visible and viewer.stage._skeletons.is_empty()
 		_model = viewer.stage.model
 		_set_rig_mode(false)
 		_motion_group.hide()
 		_editor.set_editing(false)
 		_clip_player = null
 		_rig_editor.set_model(viewer._path if _model else "")
+		if keep_workflow:
+			_set_rig_mode(true)
 		_report = {}
 		_clip = &""
 	var player: AnimationPlayer = viewer.stage.animation_player
@@ -272,8 +285,9 @@ func _selected_finish() -> float:
 
 func _process(_delta: float) -> void:
 	_sync_model()
-	if _rig_motion_slider.visible and _rig_editor.motion_playing:
+	if _rig_dock.visible and _rig_editor.motion_playing:
 		_update_rig_motion_time()
+		_rig_workflow._refresh_timeline()
 	if _motion_group.visible:
 		if _editor.selected.size() == 1 and _rig:
 			_selection.text = _rig.get_bone_name(_editor.selected[0])
@@ -282,14 +296,22 @@ func _process(_delta: float) -> void:
 
 
 func _toggle_editor() -> void:
+	if _motion_group.visible:
+		_motion_group.hide()
+		_editor.set_editing(false)
+	else:
+		_open_motion_editor()
+
+
+func _open_motion_editor() -> void:
+	_sync_model()
 	if not _rig:
 		_show_message("Editor pohybu", tr("Tato animace neobsahuje kostru, jejíž klouby lze upravit."))
 		return
 	_set_rig_mode(false)
-	_motion_group.visible = not _motion_group.visible
-	_editor.set_editing(_motion_group.visible)
-	if _motion_group.visible:
-		viewer.focus_inspector(_motion_group)
+	_motion_group.show()
+	_editor.set_editing(true)
+	viewer.focus_inspector(_motion_group)
 
 
 func _make_rig_controls(viewport_area: Control) -> void:
@@ -299,20 +321,57 @@ func _make_rig_controls(viewport_area: Control) -> void:
 	viewport_area.add_child(_rig_editor)
 	_rig_editor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	_rig_tools = HFlowContainer.new()
-	_rig_group = viewer.add_inspector_tool_group("Návrh kostry", _rig_tools)
-	var templates := MenuButton.new()
-	templates.text = "Šablona kostry"
-	templates.get_popup().about_to_popup.connect(func():
-		var list := templates.get_popup()
-		list.clear()
-		list.add_item(tr("Člověk"), 0)
-		list.add_item(tr("Čtyřnožec"), 1)
-		list.add_item(tr("Prázdná kostra"), 2)
+	var steps := VBoxContainer.new()
+	steps.add_theme_constant_override("separation", 11)
+	_rig_group = viewer.add_inspector_tool_group("Kostra a animace…", steps)
+	_rig_intro = _rig_step(steps, "Otevři model")
+	_rig_hint(_rig_intro, "Přetáhni model z disku do 3D pohledu nebo ho otevři ze souboru.")
+	_button(_rig_intro, "Otevřít model", viewer._show_open)
+
+	var fit := _rig_step(steps, "1  Vytvořit kostru")
+	_rig_fit = HFlowContainer.new()
+	fit.add_child(_rig_fit)
+	_rig_hint(fit, "Vyber šablonu a dolaď ji, nebo postupně označ záchytné body v 3D pohledu.")
+	_button(_rig_fit, "Člověk", _choose_rig_template.bind(0))
+	_button(_rig_fit, "Čtyřnožec", _choose_rig_template.bind(1))
+	_button(_rig_fit, "Prázdná kostra", _choose_rig_template.bind(2))
+	_button(_rig_fit, "Usadit člověka podle bodů", _begin_guides.bind(0))
+	_button(_rig_fit, "Usadit čtyřnožce podle bodů", _begin_guides.bind(1))
+	_guide_cancel = Button.new()
+	_guide_cancel.text = "Zrušit označování"
+	_guide_cancel.pressed.connect(_rig_editor.cancel_guides)
+	_rig_fit.add_child(_guide_cancel)
+
+	_rig_check = _rig_step(steps, "2  Doladit klouby a váhy")
+	var fitting := HFlowContainer.new()
+	_rig_check.add_child(fitting)
+	_button(fitting, "Přidat kloub", _rig_editor.toggle_placement)
+	_rig_whole = CheckButton.new()
+	_rig_whole.text = "Posun celé kostry"
+	_rig_whole.toggled.connect(func(enabled: bool):
+		_rig_editor.move_whole_rig = enabled
+		_refresh_rig_selection()
 	)
-	templates.get_popup().id_pressed.connect(_choose_rig_template)
-	_rig_tools.add_child(templates)
-	_button(_rig_tools, "Přidat kloub", _rig_editor.toggle_placement)
+	fitting.add_child(_rig_whole)
+
+	_rig_create = _rig_step(steps, "3  Vytvořit a upravit klip")
+	_rig_clip_hint = _rig_hint(_rig_create, "Zapni zkušební pózu ve druhém kroku. Pak vyber klip a přidej klíče na časové ose.")
+	_rig_workflow = RigWorkflow.new()
+	_rig_create.add_child(_rig_workflow)
+	_rig_workflow.setup(viewer, _rig_editor)
+
+	var finish := _rig_step(steps, "4  Uložit a exportovat")
+	_rig_hint(finish, "Návrh .wobrig uchová klouby, váhy i klipy. Export vytvoří nový soubor GLB.")
+	_rig_save = HFlowContainer.new()
+	finish.add_child(_rig_save)
+	_button(_rig_save, "Uložit návrh kostry", _choose_rig_file.bind(true))
+	_rig_export = Button.new()
+	_rig_export.text = "Exportovat GLB"
+	_rig_export.pressed.connect(func():
+		_choose_rig_glb(not _rig_editor.draft_clips().is_empty())
+	)
+	_rig_save.add_child(_rig_export)
+	_button(steps, "Zavřít nástroje kostry", _set_rig_mode.bind(false))
 	var draft_menu := MenuButton.new()
 	draft_menu.text = "Návrh kostry"
 	draft_menu.about_to_popup.connect(func():
@@ -325,7 +384,7 @@ func _make_rig_controls(viewport_area: Control) -> void:
 		list.set_item_disabled(1, not _rig_editor.has_joints())
 		list.set_item_disabled(2, _rig_editor.selected < 0)
 		list.set_item_disabled(3, not _rig_editor.has_skin_preview())
-		if _rig_editor.has_motion_profile():
+		if _rig_editor.has_skin_preview() and (_rig_editor.has_motion_profile() or not _rig_editor.draft_clips().is_empty()):
 			list.add_item(tr("Exportovat nové GLB s kostrou a pohyby"), 5)
 		if _rig_editor.unmatched_weight_count() > 0:
 			list.add_item(tr("Odstranit nepřiřazené váhy"), 4)
@@ -338,16 +397,16 @@ func _make_rig_controls(viewport_area: Control) -> void:
 			5: _choose_rig_glb(true)
 			_: _choose_rig_file(id == 1)
 	)
-	_rig_tools.add_child(draft_menu)
+	_rig_save.add_child(draft_menu)
 	_rig_preview_button = Button.new()
 	_rig_preview_button.text = "Zkušební póza"
 	_rig_preview_button.pressed.connect(_toggle_rig_preview)
-	_rig_tools.add_child(_rig_preview_button)
+	fitting.add_child(_rig_preview_button)
 	_make_rig_motion_controls()
 	_rig_pose_controls = HBoxContainer.new()
 	_rig_pose_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rig_pose_controls.hide()
-	_rig_tools.add_child(_rig_pose_controls)
+	_rig_check.add_child(_rig_pose_controls)
 	var axis := OptionButton.new()
 	axis.tooltip_text = "Osa zkušební rotace"
 	for label in ["X", "Y", "Z"]:
@@ -370,7 +429,7 @@ func _make_rig_controls(viewport_area: Control) -> void:
 	_rig_selection.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rig_selection.custom_minimum_size.x = 200
 	_rig_selection.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rig_tools.add_child(_rig_selection)
+	_rig_check.add_child(_rig_selection)
 	_rig_editor.selection_changed.connect(_refresh_rig_selection)
 
 	_rig_file = FileDialog.new()
@@ -389,53 +448,40 @@ func _make_rig_controls(viewport_area: Control) -> void:
 	add_child(_rig_export_file)
 
 func _make_rig_motion_controls() -> void:
-	_rig_motion_options = OptionButton.new()
-	_rig_motion_options.tooltip_text = "Náhled pohybu na vytvořené kostře"
-	for label in ["Ruční póza", "Chůze na místě", "Běh / klus na místě"]:
-		_rig_motion_options.add_item(label)
-	_rig_motion_options.hide()
-	_rig_motion_options.item_selected.connect(func(index: int):
-		_rig_editor.set_motion(index)
-		_refresh_rig_preview()
-	)
-	_rig_tools.add_child(_rig_motion_options)
-	_rig_motion_play = Button.new()
-	_rig_motion_play.hide()
-	_rig_motion_play.pressed.connect(func():
+	var standard: PanelContainer = viewer._transport_dock
+	_rig_dock = PanelContainer.new()
+	_rig_dock.add_theme_stylebox_override("panel", standard.get_theme_stylebox("panel"))
+	standard.get_parent().add_child(_rig_dock)
+	standard.get_parent().move_child(_rig_dock, standard.get_index() + 1)
+	_rig_dock.hide()
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 7)
+	_rig_dock.add_child(layout)
+	var controls := HFlowContainer.new()
+	controls.add_theme_constant_override("h_separation", 12)
+	layout.add_child(controls)
+	viewer._icon_button(controls, "previous", _rig_editor.step_motion_frame.bind(-1), "Předchozí snímek (30 FPS)")
+	_rig_motion_play = viewer._icon_button(controls, "play", func():
 		_rig_editor.toggle_motion_playback()
-		_refresh_rig_preview()
-	)
-	_rig_tools.add_child(_rig_motion_play)
+		_refresh_rig_motion_timeline()
+	, "Přehrát pohyb")
+	viewer._icon_button(controls, "next", _rig_editor.step_motion_frame.bind(1), "Následující snímek (30 FPS)")
+	_rig_motion_time = Label.new()
+	_rig_motion_time.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_rig_motion_time.custom_minimum_size.x = 144
+	controls.add_child(_rig_motion_time)
+	_rig_motion_speed = viewer.make_animation_speed_control(_rig_editor.set_motion_speed)
+	controls.add_child(_rig_motion_speed)
 	_rig_motion_slider = HSlider.new()
-	_rig_motion_slider.custom_minimum_size.x = 115.0
 	_rig_motion_slider.max_value = 1.0
 	_rig_motion_slider.step = 0.0
 	_rig_motion_slider.tooltip_text = "Poloha ve smyčce pohybu"
-	_rig_motion_slider.hide()
 	_rig_motion_slider.value_changed.connect(_rig_editor.seek_motion)
-	_rig_tools.add_child(_rig_motion_slider)
-	_rig_motion_speed = viewer.make_animation_speed_control(_rig_editor.set_motion_speed)
-	_rig_motion_speed.hide()
-	_rig_tools.add_child(_rig_motion_speed)
-	_rig_motion_time = Label.new()
-	_rig_motion_time.custom_minimum_size.x = 96
-	_rig_motion_time.hide()
-	_rig_tools.add_child(_rig_motion_time)
-	_rig_motion_step = HBoxContainer.new()
-	_rig_motion_step.hide()
-	_rig_tools.add_child(_rig_motion_step)
-	_rig_step_button(_rig_motion_step, "◀₁", "Předchozí snímek (30 FPS)", _rig_editor.step_motion_frame.bind(-1))
-	_rig_step_button(_rig_motion_step, "₁▶", "Následující snímek (30 FPS)", _rig_editor.step_motion_frame.bind(1))
-
+	_rig_motion_slider.drag_started.connect(func(): _rig_editor.motion_playing = false)
+	_rig_motion_slider.drag_ended.connect(func(_changed: bool): _refresh_rig_motion_timeline())
+	layout.add_child(_rig_motion_slider)
+	_rig_workflow._strip.reparent(layout)
 	_rig_editor.timeline_changed.connect(_refresh_rig_motion_timeline)
-
-
-func _rig_step_button(parent: HBoxContainer, text: String, hint: String, action: Callable) -> void:
-	var button := Button.new()
-	button.text = text
-	button.tooltip_text = hint
-	button.pressed.connect(action)
-	parent.add_child(button)
 
 
 func _update_rig_motion_time() -> void:
@@ -445,13 +491,12 @@ func _update_rig_motion_time() -> void:
 
 
 func _refresh_rig_motion_timeline() -> void:
-	var active := _rig_editor.motion != RigEditor.Motion.TEST_POSE
-	_rig_motion_play.visible = active
-	_rig_motion_play.text = "Pozastavit pohyb" if _rig_editor.motion_playing else "Přehrát pohyb"
-	_rig_motion_slider.visible = active
-	_rig_motion_speed.visible = active
-	_rig_motion_time.visible = active
-	_rig_motion_step.visible = active
+	var active := _rig_editor.motion != RigEditor.Motion.TEST_POSE and not _rig_editor.weight_mode
+	var workflow_open := _rig_editor.visible and viewer.stage.model != null
+	viewer._transport_dock.visible = not workflow_open
+	_rig_dock.visible = workflow_open and active
+	_rig_motion_play.icon = UiGlyphs.texture("pause" if _rig_editor.motion_playing else "play", Color("#edbf80"), 22)
+	_rig_motion_play.tooltip_text = "Pozastavit pohyb" if _rig_editor.motion_playing else "Přehrát pohyb"
 	if active:
 		_update_rig_motion_time()
 
@@ -461,11 +506,11 @@ func _make_weight_controls() -> void:
 	_rig_weight_toggle.text = "Váhy vrcholu"
 	_rig_weight_toggle.hide()
 	_rig_weight_toggle.toggled.connect(_set_weight_mode)
-	_rig_tools.add_child(_rig_weight_toggle)
+	_rig_check.add_child(_rig_weight_toggle)
 	_rig_weight_controls = HBoxContainer.new()
 	_rig_weight_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rig_weight_controls.hide()
-	_rig_tools.add_child(_rig_weight_controls)
+	_rig_check.add_child(_rig_weight_controls)
 	_rig_weight_bone = OptionButton.new()
 	_rig_weight_bone.tooltip_text = "Kost pro ruční úpravu váhy"
 	_rig_weight_bone.item_selected.connect(_rig_editor.choose_weight_bone)
@@ -514,6 +559,7 @@ func _set_rig_mode(enabled: bool) -> void:
 	_rig_editor.visible = enabled
 	_rig_group.visible = enabled
 	_refresh_rig_selection()
+	_refresh_rig_preview()
 	if enabled:
 		viewer.focus_inspector(_rig_group)
 
@@ -571,22 +617,86 @@ func _refresh_rig_preview() -> void:
 	_rig_weight_toggle.set_pressed_no_signal(_rig_editor.weight_mode)
 	_rig_weight_controls.visible = active and _rig_editor.weight_mode
 	var evaluating_motion := _rig_editor.motion != RigEditor.Motion.TEST_POSE
-	_rig_motion_options.visible = _rig_editor.has_motion_profile() and not _rig_editor.weight_mode
-	_rig_motion_options.select(_rig_editor.motion)
 	_refresh_rig_motion_timeline()
 	_rig_pose_controls.visible = active and not _rig_editor.weight_mode and not evaluating_motion
 	_rig_preview_button.text = "Ukončit zkušební pózu" if active else "Zkušební póza"
+	_rig_clip_hint.text = "Klip přehraješ a klíče upravíš na časové ose dole." if active else \
+		"Zapni zkušební pózu ve druhém kroku. Pak vyber klip a přidej klíče na časové ose."
+	_rig_export.disabled = not active
+	_rig_whole.disabled = active
+	_rig_workflow.refresh()
 
 
 func _refresh_rig_selection() -> void:
-	if _rig_editor.placing:
+	_rig_intro.visible = viewer.stage.model == null
+	_rig_fit.get_parent().visible = not _rig_intro.visible
+	_rig_check.visible = not _rig_intro.visible
+	_rig_create.visible = not _rig_intro.visible
+	_rig_save.get_parent().visible = not _rig_intro.visible
+	_rig_whole.set_pressed_no_signal(_rig_editor.move_whole_rig)
+	_rig_preview_button.disabled = not _rig_editor.has_joints() or not _rig_editor.guide_bone().is_empty()
+	_guide_cancel.visible = not _rig_editor.guide_bone().is_empty()
+	if not _rig_editor.guide_bone().is_empty():
+		_rig_selection.text = tr("Označ v náhledu: %s") % tr(_guide_label(_rig_editor.guide_bone()))
+	elif _rig_editor.placing:
 		_rig_selection.text = tr("Klikni do pohledu a umísti kloub.")
 	elif _rig_editor.weight_mode and _rig_editor.selected_vertex.x < 0:
 		_rig_selection.text = tr("Klikni na plochu a vyber nejbližší vrchol.")
 	elif _rig_editor.selected_weight_conflicts():
 		_rig_selection.text = tr("Vrchol má konflikt s uloženou váhou. Zkontroluj návrh kostry.")
-	else:
+	elif _rig_editor.has_skin_preview():
 		_rig_selection.text = _rig_editor.selection_label()
+	elif _rig_editor.move_whole_rig:
+		_rig_selection.text = tr("Táhni za libovolný kloub a posuneš celou kostru.")
+	else:
+		_rig_selection.text = tr("Tažením v náhledu posuň kloub. Při změně pohledu můžeš doladit hloubku.")
+
+
+func _rig_step(parent: Container, title: String) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	var heading := Label.new()
+	heading.text = title
+	heading.add_theme_color_override("font_color", Color("#edbf80"))
+	column.add_child(heading)
+	parent.add_child(column)
+	return column
+
+
+func _rig_hint(parent: Container, text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.modulate = Color("#c8b9a4")
+	parent.add_child(label)
+	return label
+
+
+func _begin_guides(kind: int) -> void:
+	_confirm_rig_replacement("Nové záchytné body nahradí rozpracovaný návrh. Pokračovat?", _rig_editor.start_guides.bind(kind))
+
+
+func _guide_label(bone: String) -> String:
+	return {"Head": "hlavu", "Pelvis": "pánev", "Shoulder_L": "jedno rameno",
+		"Hand_L": "ruku na stejné straně", "Foot_L": "chodidlo na stejné straně",
+		"Chest": "hruď", "FrontFoot_L": "přední tlapku", "HindFoot_L": "zadní tlapku"}.get(bone, bone)
+
+
+func handle_rig_drop(path: String) -> bool:
+	match path.get_extension().to_lower():
+		"wobrig":
+			if not viewer.stage.model or not viewer.stage._skeletons.is_empty():
+				viewer._feedback(tr("Nejdřív otevři model bez vložené kostry."), true)
+			else:
+				_set_rig_mode(true)
+				_confirm_rig_replacement("Nahradit rozpracovanou kostru uloženým návrhem?", _open_rig_draft.bind(path))
+			return true
+		"wobmotion":
+			if not _rig_editor.has_skin_preview():
+				viewer._feedback(tr("Před importem pohybu zapni zkušební pózu."), true)
+			else:
+				_rig_workflow.import_file(path)
+			return true
+	return false
 
 
 func _choose_rig_template(kind: int) -> void:
@@ -669,7 +779,7 @@ func _rig_preview_id() -> int:
 
 
 func _choose_rig_glb(with_motion := false) -> void:
-	if not _rig_editor.has_skin_preview() or (with_motion and not _rig_editor.has_motion_profile()):
+	if not _rig_editor.has_skin_preview() or (with_motion and not _rig_editor.has_motion_profile() and _rig_editor.draft_clips().is_empty()):
 		return
 	_rig_export_motion = with_motion
 	_rig_export_file.current_dir = viewer._path.get_base_dir()
@@ -715,7 +825,7 @@ func _write_rig_glb(target: String, with_motion := false) -> void:
 	await viewer._paint_loading()
 	var result := ERR_BUSY
 	if _rig_preview_id() == preview_id and not viewer._quit_after_load:
-		result = RigGlbExport.save(_rig_editor._preview, target, viewer._path, with_motion)
+		result = RigGlbExport.save(_rig_editor._preview, target, viewer._path, with_motion, _rig_editor.draft_clips())
 	viewer._finish_loading()
 	if result == OK:
 		viewer._feedback(tr("Uloženo · %s") % target.get_file())

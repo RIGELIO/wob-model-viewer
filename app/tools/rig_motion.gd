@@ -184,3 +184,36 @@ static func _rotate(skeleton: Skeleton3D, joint: Dictionary, angles: Vector3) ->
 		* Quaternion(axes * Vector3.RIGHT, deg_to_rad(angles.x)) \
 		* Quaternion(axes * Vector3.BACK, deg_to_rad(angles.z))
 	skeleton.set_bone_pose_rotation(joint.index, (Quaternion(joint.rest) * rotation).normalized())
+
+
+static func apply_gesture(skeleton: Skeleton3D, profile: Dictionary, gesture: String, phase: float) -> void:
+	var joints: Dictionary = profile.joints
+	var pelvis: int = joints.pelvis.index
+	var origin := skeleton.get_bone_rest(pelvis).origin
+	var height: float = profile.height
+	if gesture == "idle":
+		var breath := sin(TAU * phase)
+		_rotate(skeleton, joints.chest, Vector3(1.5 * breath, 0.0, 0.0))
+		_rotate(skeleton, joints.neck, Vector3(-0.75 * breath, 0.0, 0.0))
+		origin.y += height * 0.008 * (1.0 - cos(TAU * phase))
+	elif profile.kind == "human":
+		var bend := sin(PI * clampf(phase, 0.0, 1.0))
+		var airborne := 0.0
+		if gesture == "jump":
+			airborne = sin(PI * clampf((phase - 0.24) / 0.49, 0.0, 1.0))
+			bend *= 1.0 - 0.80 * airborne
+		_rotate(skeleton, joints.pelvis, Vector3(-10.0 * bend, 0.0, 0.0))
+		_rotate(skeleton, joints.chest, Vector3(14.0 * bend, 0.0, 0.0))
+		for suffix in ["_l", "_r"]:
+			_rotate(skeleton, joints["hip" + suffix], Vector3(42.0 * bend, 0.0, 0.0))
+			_rotate(skeleton, joints["knee" + suffix], Vector3(-77.0 * bend, 0.0, 0.0))
+			_rotate(skeleton, joints["foot" + suffix], Vector3(29.0 * bend, 0.0, 0.0))
+			var side := 1.0 if suffix == "_l" else -1.0
+			_rotate(skeleton, joints["shoulder" + suffix], Vector3(20.0 * bend - 35.0 * airborne, 0.0, 15.0 * side * bend))
+		origin.y += height * (0.33 * airborne - 0.31 * bend)
+		skeleton.set_bone_pose_position(pelvis, origin)
+		var lowest := INF
+		for foot in profile.feet:
+			lowest = minf(lowest, skeleton.get_bone_global_pose(foot).origin.y)
+		origin.y += maxf(0.0, float(profile.floor) - lowest)
+	skeleton.set_bone_pose_position(pelvis, origin)

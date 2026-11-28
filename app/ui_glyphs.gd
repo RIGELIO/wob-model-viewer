@@ -24,7 +24,8 @@ const PATHS := {
 	"next": '<path d="M19 4v16"/><path fill="currentColor" d="M4 4v16l12-8z"/>',
 	"loop": '<path d="M4 11V8a4 4 0 014-4h12M17 1l3 3-3 3M20 13v3a4 4 0 01-4 4H4m3 3-3-3 3-3"/>',
 	"folder": '<path d="M3 5h7l2 3h9v12H3zM3 11h18"/>',
-	"dropper": '<path d="M8 15l8-8m-3-1 4 4m-7 4 1 3-5 2-1-1 2-5zM16 7l2-3a2 2 0 013 3l-3 2"/>',
+	"lock": '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
+	"dropper": '<g transform="rotate(-45 12 12)"><path d="M14.9 8.5h3.5a3.5 3.5 0 0 1 0 7h-3.5z" fill="currentColor" fill-opacity=".26"/><path d="M14.9 10H6.7L4.5 11.05H3v1.9h1.5L6.7 14h8.2M14.9 7.8v8.4"/></g>',
 }
 
 static var cache: Dictionary[String, Texture2D]

@@ -4,7 +4,16 @@
 
 WoB Model Viewer is an offline desktop viewer for GLB, glTF, FBX, OBJ, STL and 3MF models. It helps you inspect geometry, materials and animations, with support for original Wars of Bohemia character shaders and shared atlases.
 
-![Empty studio with scene tree, clickable cube, inspector and animation timeline](screenshots/studio-workspace.png)
+![Studio Courier with editable joints and animation keyframes](screenshots/viewer-158-rig.png)
+
+## New in 1.5.8
+
+- Drop a Blender scene into the Viewer. A local Blender installation prepares a temporary GLB while the Viewer shows the current step, elapsed time and a live export message. Cancel from the dialog to return to the previously open model.
+- Start a human or quadruped rig from a template or add joints by hand. Preview skin weights, create clips from basic motions and edit joint rotation keys on the timeline. Save a draft as `.wobrig` or export a new GLB with the rig and clips.
+- Open **AI** for optional local motion proposals through Ollama. Use PowerShell to create model reports, animation analyses, GIFs and 4K PNGs from scripts or a local Claude Code, Codex or Antigravity session.
+- Right-click a Scene tree item for actions such as isolate, show or hide, lock and inspect. Animation stepping and loop endpoints now handle short clips and fractional frame durations.
+
+[Release notes, screenshots and GIFs](docs/releases/1.5.8.md)
 
 ## Day and night
 
@@ -14,7 +23,7 @@ WoB Model Viewer is an offline desktop viewer for GLB, glTF, FBX, OBJ, STL and 3
 
 ## Download and run
 
-Get the [latest release](https://github.com/RIGELIO/wob-model-viewer/releases/latest) for x86-64. On Windows, run the setup EXE to install for your user. On Debian and Ubuntu, open the `.deb` in your package manager or run `sudo apt install ./wob-model-viewer_1.5.7_amd64.deb`. Choose the portable ZIP matching your operating system. Extract it and run **WoB Model Viewer.exe** on Windows or **wob-model-viewer** on Linux. Use `chmod +x wob-model-viewer wob-gif` if your Linux extractor removed executable permissions. The runtime is bundled. Use an up-to-date graphics driver.
+Get the [latest release](https://github.com/RIGELIO/wob-model-viewer/releases/latest) for x86-64. On Windows, run the setup EXE to install for your user. On Debian and Ubuntu, open the `.deb` in your package manager or run `sudo apt install ./wob-model-viewer_1.5.8_amd64.deb`. Choose the portable ZIP matching your operating system. Extract it and run **WoB Model Viewer.exe** on Windows or **wob-model-viewer** on Linux. Use `chmod +x wob-model-viewer wob-gif` if your Linux extractor removed executable permissions. The runtime is bundled. Use an up-to-date graphics driver.
 
 Windows Setup and the Linux DEB register **.glb**, **.gltf**, **.fbx**, **.obj**, **.stl**, **.3mf** and **.wobview** automatically. For double-click opening, choose **WoB Model Viewer** in the system’s default app settings or **Open With**. Windows Setup sets the initial handler for unregistered `.wobview` files and offers a link to **Default apps** on its final page. For the portable editions, run **Register-FileTypes.cmd** on Windows or `sh register-file-types.sh` on Linux. The Linux helper uses `shared-mime-info` and `desktop-file-utils`. Repeat portable registration when you move the executable.
 

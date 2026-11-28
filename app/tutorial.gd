@@ -19,7 +19,7 @@ const LESSONS := [
 	],
 	[
 		"Úpravy pohybu a nová kostra",
-		"Pro animovanou kostru otevři Model → Editor pohybu. Klikni na kost v pohledu a použij ovládání v pravém panelu k úpravě rotace snímku, přichycení končetiny nebo kreslení značky.\n\nPro model bez kostry zvol Model → Navrhnout novou kostru. Vpravo vyber šablonu nebo Přidat kloub. Kliknutím ho umísti a tažením dolaď.",
+		"Pro animovanou kostru otevři Model → Editor pohybu. Klikni na kost v pohledu a použij ovládání v pravém panelu k úpravě rotace snímku, přichycení končetiny nebo kreslení značky.\n\nPro model bez kostry otevři Model → Kostra a animace… a pokračuj podle kroků vpravo. Kostru vytvoříš výběrem šablony nebo označením bodů v pohledu. Zapni zkušební pózu, vytvoř klip a uprav klíče na časové ose.",
 	],
 	[
 		"Uložení práce a export",
