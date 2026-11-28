@@ -6,6 +6,15 @@ const GameMaterials = preload("res://game_materials.gd")
 const TextureSearch = preload("res://texture_search.gd")
 const GUIDE_HAIR_PALETTE := "barvy_vlasu.json"
 const DEFAULT_GUIDE_HAIR_PRESET := "stredni_hneda_orisek"
+const GUIDE_GAME_COLOR := Color(0.18, 0.11, 0.065)
+const GUIDE_GAME_HIGHLIGHT := Color(0.38, 0.24, 0.13)
+const GUIDE_GAME_BACKLIGHT := Color(0.36, 0.21, 0.11)
+const GUIDE_GAME_CARDS := {
+	"hair": [0.28, 1.32, 0.46, 0.0035],
+	"beard": [0.26, 1.15, 0.52, 0.0035 * 0.45],
+	"brow": [0.24, 0.95, 0.50, 0.0],
+	"lash": [0.22, 0.58, 0.48, 0.0],
+}
 const BAKED_GUIDE_SLOTS := ["mat_vlasy_pbr", "mat_vousy_pbr", "mat_strniste_pbr"]
 const VEHICLE_DIR := "res://production/vehicles/"
 const SHADER_DIR := "res://production/shaders/"
@@ -60,6 +69,7 @@ var vehicle_state := ""
 var guide_hair_palette: Dictionary[String, Dictionary]
 var guide_hair_preset := ""
 var baked_guide_preview := false
+var guide_game_materials := false
 var _guide_hair_materials: Dictionary[ShaderMaterial, Dictionary]
 var texture_directory := ""
 var _pairs: Dictionary
@@ -72,6 +82,8 @@ var _guide_catalog := false
 var _short_catalog := false
 var _texture_search: TextureSearch
 var _companion_hair_shader_code := ""
+var _companion_shell_shader_code := ""
+var _guide_lod3_material: StandardMaterial3D
 var _companion_head: Array[Material]
 var _game: GameMaterials
 var _used_game_slots: Dictionary[String, bool]
@@ -284,14 +296,7 @@ func prepare_model(path: String, manifest: RefCounted = null) -> String:
 	if result != OK:
 		return tr("Godot model nenačetl (%s).") % error_string(result)
 	if baked_guide_preview:
-		# The stubble shell blends into the skin. Keep the depth prepass
-		# for the layered hair cards so their overlap stays ordered.
-		var imported := _state.get_materials()
-		for index in mini(imported.size(), mat_defs.size()):
-			if imported[index] is BaseMaterial3D and mat_defs[index] is Dictionary \
-					and str(mat_defs[index].get("name", "")).to_lower() == "mat_strniste_pbr" \
-					and mat_defs[index].get("alphaMode") == "BLEND":
-				imported[index].transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_apply_baked_guide_materials(mat_defs)
 	load_timings["gltf"] = Time.get_ticks_msec() - started
 	started = Time.get_ticks_msec()
 	report_load(LoadPhase.TEXTURES)
@@ -302,6 +307,23 @@ func prepare_model(path: String, manifest: RefCounted = null) -> String:
 	_prepare_external_images()
 	load_timings["textures"] = Time.get_ticks_msec() - started
 	return ""
+
+
+func _apply_baked_guide_materials(definitions: Array) -> void:
+	var materials := _state.get_materials()
+	for index in mini(materials.size(), definitions.size()):
+		var material := materials[index] as BaseMaterial3D
+		if not material or not definitions[index] is Dictionary:
+			continue
+		var definition: Dictionary = definitions[index]
+		if str(definition.get("name", "")).to_lower() == "mat_strniste_pbr" and definition.get("alphaMode") == "BLEND":
+			# Continuous blending preserves the vertex alpha of the stubble shell.
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var extensions: Variant = definition.get("extensions", {})
+		var specular: Variant = extensions.get("KHR_materials_specular") if extensions is Dictionary else null
+		if specular is Dictionary and _unit_number(specular.get("specularFactor")):
+			# A dielectric in Godot uses F0 = 0.16 * specular².
+			material.metallic_specular = 0.5 * sqrt(float(specular.specularFactor))
 
 
 static func _has_baked_guide_materials(document: Dictionary, materials: Array) -> bool:
@@ -322,7 +344,10 @@ static func _has_baked_guide_materials(document: Dictionary, materials: Array) -
 		if index < 0 or index >= textures.size() or not textures[index] is Dictionary:
 			continue
 		var image := int(textures[index].get("source", -1))
-		if image >= 0 and image < images.size() and images[image] is Dictionary and images[image].has("bufferView"):
+		if image < 0 or image >= images.size() or not images[image] is Dictionary:
+			continue
+		var uri := str(images[image].get("uri", ""))
+		if images[image].has("bufferView") or uri.begins_with("data:") or GlbData.relative_file(uri):
 			found[name] = true
 	return found.size() == BAKED_GUIDE_SLOTS.size()
 
@@ -344,7 +369,7 @@ func finish_model() -> String:
 	if root == null:
 		return tr("Z GLB se nepodařilo vytvořit scénu.")
 	_bind_scene(root)
-	if _guide_hair_materials.is_empty():
+	if _guide_hair_materials.is_empty() and not _guide_lod3_material:
 		guide_hair_palette.clear()
 		guide_hair_preset = ""
 	else:
@@ -415,14 +440,25 @@ func _restore_missing_images(json: Dictionary) -> bool:
 	return changed
 
 
+func _read_companion_shader(relative: String) -> String:
+	var path := _texture_search.find_relative(relative)
+	var file := FileAccess.open(path, FileAccess.READ) if not path.is_empty() else null
+	return file.get_as_text() if file and file.get_length() <= 64 * 1024 else ""
+
+
 func _prepare_catalog_companions() -> void:
 	if _guide_catalog:
+		var hair := _read_companion_shader("shadery/vlasy_mikro_4k.gdshader")
+		var shell := _read_companion_shader("shadery/vousy_strniste_shell.gdshader")
+		guide_game_materials = hair.contains("uniform float jas_nasobic") \
+			and hair.contains("uniform vec4 barva_odlesk") and shell.contains("uniform float kryti_sila")
+		if guide_game_materials:
+			_companion_hair_shader_code = hair
+			_companion_shell_shader_code = shell
+	if not guide_game_materials:
+		_companion_hair_shader_code = _read_companion_shader("shadery_godot4/vlasy_mikro_4k.gdshader")
+	if _guide_catalog:
 		_read_guide_hair_palette()
-	var shader_path := _texture_search.find_relative("shadery_godot4/vlasy_mikro_4k.gdshader")
-	if not shader_path.is_empty():
-		var file := FileAccess.open(shader_path, FileAccess.READ)
-		if file and file.get_length() <= 64 * 1024:
-			_companion_hair_shader_code = file.get_as_text()
 	var head_path := _texture_search.find_relative("rozpracovane/podklad_hlavy/keenface_hlava2.glb")
 	if head_path.is_empty():
 		return
@@ -446,6 +482,13 @@ func _prepare_catalog_companions() -> void:
 	for index in range(materials.size()):
 		if not materials[index] or materials[index].resource_name != expected[index]:
 			return
+	if _guide_catalog and materials[0] is StandardMaterial3D:
+		var skin := materials[0].duplicate() as StandardMaterial3D
+		skin.subsurf_scatter_enabled = true
+		skin.subsurf_scatter_strength = 0.28
+		skin.subsurf_scatter_skin_mode = true
+		skin.roughness = 0.54
+		materials[0] = skin
 	_companion_head = materials
 	_record_texture_folder(head_path)
 
@@ -471,7 +514,7 @@ func _read_guide_hair_palette() -> void:
 		_note("", "Barevná paleta vlasů %s neobsahuje platné předvolby.", [GUIDE_HAIR_PALETTE])
 		return
 	_record_texture_folder(path)
-	if guide_hair_palette.has(DEFAULT_GUIDE_HAIR_PRESET):
+	if not guide_game_materials and guide_hair_palette.has(DEFAULT_GUIDE_HAIR_PRESET):
 		guide_hair_preset = DEFAULT_GUIDE_HAIR_PRESET
 
 
@@ -491,9 +534,22 @@ func select_guide_hair_preset(id: String) -> void:
 		return
 	guide_hair_preset = id
 	var preset: Dictionary = guide_hair_palette.get(id, {})
+	if guide_game_materials:
+		var root_color: Color = preset.get("barva_zaklad", GUIDE_GAME_COLOR)
+		var tip_color: Color = preset.get("barva_svetla", GUIDE_GAME_HIGHLIGHT)
+		var values := {"barva_zaklad": root_color, "barva_odlesk": tip_color,
+			"sediveni": preset.get("sediveni", 0.0)}
+		for material: ShaderMaterial in _guide_hair_materials:
+			var overrides := _guide_hair_materials[material]
+			for parameter: String in values:
+				if not overrides.has(parameter):
+					material.set_shader_parameter(parameter, values[parameter])
+		if _guide_lod3_material:
+			_guide_lod3_material.albedo_color = root_color.lerp(Color(0.68, 0.66, 0.62), float(preset.get("sediveni", 0.0)) * 0.8)
+		return
 	for material: ShaderMaterial in _guide_hair_materials:
 		var overrides := _guide_hair_materials[material]
-		for parameter in ["barva_zaklad", "barva_svetla", "sediveni"]:
+		for parameter: String in ["barva_zaklad", "barva_svetla", "sediveni"]:
 			if not overrides.has(parameter):
 				material.set_shader_parameter(parameter, preset.get(parameter))
 
@@ -722,6 +778,15 @@ func _bind(instance: MeshInstance3D, surface: int, profile: Dictionary) -> void:
 		return
 	var original := instance.mesh.surface_get_material(surface) as BaseMaterial3D
 	if role.is_empty():
+		if guide_game_materials and label.to_lower().ends_with("_lod3_opaque"):
+			if not _guide_lod3_material:
+				_guide_lod3_material = StandardMaterial3D.new()
+				_guide_lod3_material.resource_name = "Guide Clump LOD3"
+				_guide_lod3_material.albedo_color = GUIDE_GAME_COLOR
+				_guide_lod3_material.roughness = 0.62
+			instance.set_surface_override_material(surface, _guide_lod3_material)
+			counts["Guide Clump LOD3"] = int(counts.get("Guide Clump LOD3", 0)) + 1
+			return
 		if (label.to_lower() == "head_shorthair" and str(profile.material_name).is_empty()
 				and profile.attributes.has("TEXCOORD_0") and not _companion_head.is_empty()
 				and instance.mesh.get_surface_count() == _companion_head.size()):
@@ -758,12 +823,18 @@ func _bind(instance: MeshInstance3D, surface: int, profile: Dictionary) -> void:
 		_note(label, "Produkční shader %s není součástí balíčku.", [role])
 		return
 	var shader := _resource(SHADER_DIR + role + ".gdshader") as Shader
-	if role == "vlasy_mikro_4k" and not _companion_hair_shader_code.is_empty():
-		if not _resources.has("companion_hair_shader"):
+	var local_code := ""
+	if role == "vlasy_mikro_4k":
+		local_code = _companion_hair_shader_code
+	elif role == "vousy_strniste_shell":
+		local_code = _companion_shell_shader_code
+	if not local_code.is_empty():
+		var key := "local:" + role
+		if not _resources.has(key):
 			var project_shader := Shader.new()
-			project_shader.code = _companion_hair_shader_code
-			_resources["companion_hair_shader"] = project_shader
-		shader = _resources["companion_hair_shader"]
+			project_shader.code = local_code
+			_resources[key] = project_shader
+		shader = _resources[key]
 	if shader == null:
 		_note(label, "Chybí produkční shader %s.", [role])
 		return
@@ -799,6 +870,11 @@ func _bind(instance: MeshInstance3D, surface: int, profile: Dictionary) -> void:
 				else:
 					textures["atlas_tex"] = _resource(TEXTURE_DIR + atlas + "_atlas.png")
 					textures["normal_tex"] = _resource(TEXTURE_DIR + atlas + "_normal.png")
+	var game_card := guide_game_materials and role == "vlasy_mikro_4k"
+	var game_shell := guide_game_materials and role == "vousy_strniste_shell"
+	var lash := label.to_lower().begins_with("rasy_")
+	if game_shell or (game_card and lash):
+		textures.erase("normal_tex")
 	var overrides: Variant = profile.textures
 	if overrides is Dictionary:
 		for uniform: String in overrides:
@@ -813,6 +889,25 @@ func _bind(instance: MeshInstance3D, surface: int, profile: Dictionary) -> void:
 		_note(label, "%s · chybí textury %s.", [role, ", ".join(missing)])
 		return
 	var parameters: Dictionary = profile.parameters
+	if game_card or game_shell:
+		var material_uniforms := {}
+		for uniform: Dictionary in shader.get_shader_uniform_list():
+			material_uniforms[str(uniform.name)] = true
+		var recipe := {}
+		if game_card:
+			var name := label.to_lower()
+			var group := "hair" if name.begins_with("vlasy_") else "beard"
+			if lash:
+				group = "lash"
+			elif name.begins_with("oboci_"):
+				group = "brow"
+			var values: Array = GUIDE_GAME_CARDS[group]
+			recipe = {"alfa_prah": values[0], "jas_nasobic": values[1], "drsnost": values[2],
+				"vitr_sila": values[3], "pouzit_normalu": not lash, "prosvit": GUIDE_GAME_BACKLIGHT}
+		for parameter: String in parameters:
+			if material_uniforms.has(parameter):
+				recipe[parameter] = parameters[parameter]
+		parameters = recipe
 	if profile.tag == "vlasy_podklad":
 		parameters.merge({"jas": 0.7, "drsnost_min": 0.85, "odlesk": 0.25, "kov_sila": 0.0})
 	elif profile.tag == "rasy_karty":
@@ -826,7 +921,8 @@ func _bind(instance: MeshInstance3D, surface: int, profile: Dictionary) -> void:
 			value = Color(float(value[0]), float(value[1]), float(value[2]), float(value[3]))
 		if value is float or value is int or value is bool or value is Color:
 			material.set_shader_parameter(parameter, value)
-	if _guide_catalog and not guide_hair_palette.is_empty() and role in ["vlasy_mikro_4k", "vousy_strniste_shell"]:
+	if _guide_catalog and (guide_game_materials or not guide_hair_palette.is_empty()) \
+			and role in ["vlasy_mikro_4k", "vousy_strniste_shell"]:
 		_guide_hair_materials[material] = parameters
 	instance.set_surface_override_material(surface, material)
 	counts[role] = int(counts.get(role, 0)) + 1

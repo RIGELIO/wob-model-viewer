@@ -1350,3 +1350,111 @@ msgstr "Hair palette %s is missing. Select the catalog texture folder."
 
 msgid "Barevná paleta vlasů %s neobsahuje platné předvolby."
 msgstr "Hair palette %s does not contain valid presets."
+
+msgid "Portrétní světlo"
+msgstr "Portrait lighting"
+
+msgid "Měkké klíčové světlo, silnější výplň a teplý odlesk pro zapečenou hlavu."
+msgstr "Soft key light, stronger fill and warm highlights for the baked head."
+
+msgid "Ručně · bez předvolby"
+msgstr "Manual · no preset"
+
+msgid "Ateliér"
+msgstr "Studio"
+
+msgid "Odrazy prostředí"
+msgstr "Environment reflections"
+
+msgid "Sluneční světlo"
+msgstr "Sunlight"
+
+msgid "Intenzita klíčového světla"
+msgstr "Key light intensity"
+
+msgid "Přímé odlesky"
+msgstr "Direct highlights"
+
+msgid "Měkkost stínu"
+msgstr "Shadow softness"
+
+msgid "Náhled jako ve hře"
+msgstr "Preview as in game"
+
+msgid "Kaštanová 1419"
+msgstr "Chestnut 1419"
+
+msgid "Hlava · ateliér 1419"
+msgstr "Head · 1419 studio"
+
+msgid "Hlava · venkovní 1419"
+msgstr "Head · 1419 outdoors"
+
+msgid "Otevřít originál v Blenderu"
+msgstr "Open original in Blender"
+
+msgid "Původní scéna Blenderu chybí."
+msgstr "The original Blender scene is missing."
+
+msgid "Vyber umístění Blenderu a znovu otevři původní scénu."
+msgstr "Select Blender's location and open the original scene again."
+
+msgid "Klid"
+msgstr "Idle"
+
+msgid "Chůze"
+msgstr "Walk"
+
+msgid "Běh"
+msgstr "Run"
+
+msgid "Skok"
+msgstr "Jump"
+
+msgid "Přikrčení"
+msgstr "Crouch"
+
+msgid "Leh"
+msgstr "Prone"
+
+msgid "Chůze v podřepu"
+msgstr "Crouch walk"
+
+msgid "Plazení"
+msgstr "Crawl"
+
+msgid "Útok"
+msgstr "Attack"
+
+msgid "Test pohybu"
+msgstr "Movement test"
+
+msgid "Přiřazení klipů testu pohybu"
+msgstr "Movement test clip assignments"
+
+msgid "Přiřadit vybraný klip…"
+msgstr "Assign selected clip…"
+
+msgid "Přiřadit pro test pohybu…"
+msgstr "Assign for movement test…"
+
+msgid "Automaticky · %s"
+msgstr "Automatic · %s"
+
+msgid "Automaticky"
+msgstr "Automatic"
+
+msgid "Bez klipu"
+msgstr "No clip"
+
+msgid "Test pohybu · WASD · Shift běh · Mezerník skok · C postoj · E útok · Esc konec"
+msgstr "Movement test · WASD · Shift run · Space jump · C stance · E attack · Esc exit"
+
+msgid "Test pohybu ukončen."
+msgstr "Movement test ended."
+
+msgid "Útok nemá přiřazený klip. Použij Animace → Přiřazení klipů testu pohybu."
+msgstr "Attack has no assigned clip. Open Animation → Movement test clip assignments."
+
+msgid "Animace → Test pohybu: WASD chůze, Shift běh, mezerník skok, krátké C přikrčení, podržení C leh, E nebo Ctrl + levý klik útok, Esc konec."
+msgstr "Animation → Movement test: WASD walk, Shift run, Space jump, tap C to crouch, hold C to go prone, E or Ctrl + left-click to attack, Esc to exit."

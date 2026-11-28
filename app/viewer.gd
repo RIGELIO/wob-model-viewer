@@ -2,6 +2,7 @@ extends Control
 
 const UiGlyphs = preload("res://ui_glyphs.gd")
 const SceneOutline = preload("res://scene_outline.gd")
+const MotionTest = preload("res://motion_test.gd")
 const SceneDetailPoints = preload("res://tools/scene_detail_points.gd")
 const MaterialInspector = preload("res://material_inspector.gd")
 const ObjectInfo = preload("res://object_info.gd")
@@ -259,6 +260,7 @@ var _diagnostics: Label
 var _hdri_name: Label
 var _hdri_picker: OptionButton
 var _sky_picker: OptionButton
+var _light_preset: OptionButton
 var _aim_light: Button
 var _cycle_controls: VBoxContainer
 var _cycle_clock: HSlider
@@ -286,6 +288,10 @@ var _textures_dialog: FileDialog
 var _textures_button: Button
 var _save_dialog: FileDialog
 var _blender_dialog: FileDialog
+var _motion := MotionTest.new()
+var _motion_before: Dictionary
+var _motion_clip_overrides: Dictionary[String, String]
+var _motion_bindings: AcceptDialog
 var _blender_cancel: Button
 var _active_blend: BlendMaterials
 var _print_options: ConfirmationDialog
@@ -313,7 +319,41 @@ var _head_page: VBoxContainer
 var _head_filter: OptionButton
 var _guide_hair_picker: OptionButton
 var _baked_guide_button: Button
+var _game_guide_button: Button
+var _head_blend_button: Button
+var _head_blend_path := ""
 var _baked_guide_path := ""
+var _portrait_lighting: CheckButton
+var _portrait_previous: Dictionary
+const GUIDE_STUDIO_PRESET := 6
+const LIGHT_PRESETS := [
+	{"title": "Ručně · bez předvolby"},
+	{"title": "Venku · zataženo", "sky": 0, "values": {
+		"intensity": 1.0, "fill": 0.30, "rim": 0.15, "azimuth": -35.0, "elevation": 42.0,
+		"light_size": 4.0, "direct_specular": 0.50}},
+	{"title": "Ateliér", "sky": 0, "values": {
+		"intensity": 2.2, "fill": 0.65, "rim": 0.55, "azimuth": -52.0, "elevation": 34.0,
+		"light_size": 12.0, "direct_specular": 0.35, "hdri_on": false, "reflections": false}},
+	{"title": "Odrazy prostředí", "sky": 0, "values": {"light_on": false, "hdri_on": false}},
+	{"title": "Sluneční světlo", "sky": 1, "values": {
+		"intensity": 1.75, "fill": 0.25, "rim": 0.30, "azimuth": -46.0, "elevation": 38.0,
+		"light_size": 0.5, "direct_specular": 0.50}},
+	{"title": "Měsíční světlo", "sky": 2, "values": {
+		"intensity": 0.85, "fill": 0.10, "rim": 0.16, "azimuth": -48.0, "elevation": 46.0,
+		"light_size": 0.5, "direct_specular": 0.30}},
+	{"title": "Hlava · ateliér 1419", "sky": Stage.GUIDE_STUDIO_MODE, "values": {
+		"intensity": 1.85, "fill": 0.55, "rim": 1.45, "azimuth": 34.0, "elevation": 31.46,
+		"light_size": 0.0, "direct_specular": 1.0, "hdri_intensity": 0.62}},
+	{"title": "Hlava · venkovní 1419", "sky": Stage.GUIDE_OUTDOOR_MODE, "values": {
+		"intensity": 2.0, "fill": 0.35, "rim": 1.75, "azimuth": 34.0, "elevation": 31.46,
+		"light_size": 0.0, "direct_specular": 1.0, "hdri_intensity": 0.72}},
+]
+const LIGHT_PRESET_DEFAULTS := {"light_on": true, "hdri_on": true, "reflections": true,
+	"hdri_intensity": 1.0, "hdri_rotation": 0.0}
+const PORTRAIT_LIGHT_VALUES := {"intensity": 2.2, "fill": 0.85, "rim": 0.50,
+	"azimuth": -62.0, "elevation": 32.0, "hdri_intensity": 1.35, "hdri_rotation": 35.0,
+	"light_size": 12.0, "direct_specular": 1.0,
+	"light_on": true, "hdri_on": true, "reflections": true}
 var _head_xray: CheckButton
 var _rig_page: VBoxContainer
 var _lighting_page: VBoxContainer
@@ -640,7 +680,7 @@ func _refresh_animation_menu() -> void:
 	menu.clear()
 	_animation_commands.clear()
 	var player: AnimationPlayer = stage.animation_player
-	var ready := player != null and not _loading
+	var ready := player != null and not _loading and not _motion.enabled
 	var playback := "Pozastavit" if player and player.is_playing() else "Přehrát"
 	_menu_command(menu, _animation_commands, tr(playback), _toggle_play, ready, KEY_SPACE)
 	_menu_command(menu, _animation_commands, tr("Předchozí snímek"), _step_preview_frame.bind(-1), ready)
@@ -655,8 +695,180 @@ func _refresh_animation_menu() -> void:
 		ready, KEY_NONE, int(_cut_button.button_pressed))
 	_menu_command(menu, _animation_commands, tr("Označit čas přehrávací hlavou"), _mark_cut_at_playhead, ready)
 	menu.add_separator()
+	_menu_command(menu, _animation_commands, tr("Test pohybu"), _toggle_motion_test,
+		stage.model != null and not _loading, KEY_NONE, int(_motion.enabled))
+	_menu_command(menu, _animation_commands, tr("Přiřazení klipů testu pohybu"), _show_motion_bindings,
+		not stage.clips.is_empty() and not _loading)
 	_menu_command(menu, _animation_commands, tr("Přehrávání animace"),
 		focus_inspector.bind(_animation_controls), not _loading)
+
+
+func _motion_assignments() -> Dictionary[String, int]:
+	var assignments := MotionTest.automatic_clips(stage.clips)
+	for role: String in _motion_clip_overrides:
+		assignments.erase(role)
+		var target: String = _motion_clip_overrides[role]
+		if target.is_empty():
+			continue
+		for index in stage.clips.size():
+			if MotionTest.clip_id(stage, index) == target:
+				assignments[role] = index
+				break
+	return assignments
+
+
+func _show_motion_bindings(clip_index := -1) -> void:
+	if not stage.model or stage.clips.is_empty():
+		return
+	_stop_motion_test()
+	if is_instance_valid(_motion_bindings):
+		_motion_bindings.hide()
+		_motion_bindings.queue_free()
+	_motion_bindings = AcceptDialog.new()
+	_motion_bindings.title = tr("Přiřazení klipů testu pohybu")
+	_motion_bindings.ok_button_text = tr("Zavřít")
+	_motion_bindings.exclusive = true
+	add_child(_motion_bindings)
+	var rows := VBoxContainer.new()
+	rows.custom_minimum_size.x = 430
+	_motion_bindings.add_child(rows)
+	var automatic := MotionTest.automatic_clips(stage.clips)
+	var choices: Dictionary[String, OptionButton]
+	for role: String in MotionTest.ROLES:
+		var row := HBoxContainer.new()
+		rows.add_child(row)
+		_label(row, MotionTest.ROLES[role], 14, WHITE).custom_minimum_size.x = 144
+		var picker := OptionButton.new()
+		picker.size_flags_horizontal = SIZE_EXPAND_FILL
+		picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.add_child(picker)
+		var matched: int = automatic.get(role, -1)
+		picker.add_item(tr("Automaticky · %s") % stage.clips[matched].name if matched >= 0 else tr("Automaticky"))
+		picker.add_item(tr("Bez klipu"))
+		if _motion_clip_overrides.has(role):
+			picker.select(1)
+		for index in stage.clips.size():
+			picker.add_item(str(stage.clips[index].name))
+			picker.get_popup().set_item_tooltip(index + 2, str(stage.clips[index].name))
+			if _motion_clip_overrides.get(role) == MotionTest.clip_id(stage, index):
+				picker.select(index + 2)
+		picker.item_selected.connect(_assign_motion_clip.bind(role))
+		choices[role] = picker
+	if clip_index >= 0 and clip_index < stage.clips.size():
+		var action := OptionButton.new()
+		action.add_item(tr("Přiřadit vybraný klip…"))
+		rows.add_child(action)
+		rows.move_child(action, 0)
+		var roles := MotionTest.ROLES.keys()
+		for role: String in roles:
+			action.add_item(MotionTest.ROLES[role])
+		action.item_selected.connect(func(index: int):
+			if index > 0:
+				var role: String = roles[index - 1]
+				_assign_motion_clip(clip_index + 2, role)
+				choices[role].select(clip_index + 2)
+				action.select(0)
+		)
+	_motion_bindings.popup_centered()
+
+
+func _assign_motion_clip(choice: int, role: String) -> void:
+	match choice:
+		0: _motion_clip_overrides.erase(role)
+		1: _motion_clip_overrides[role] = ""
+		_: _motion_clip_overrides[role] = MotionTest.clip_id(stage, choice - 2)
+
+
+func _toggle_motion_test() -> void:
+	if _motion.enabled:
+		_stop_motion_test()
+		return
+	if not stage.model or _loading:
+		return
+	var player: AnimationPlayer = stage.animation_player
+	_motion_before = {"camera": stage.camera_state(), "clip": _movie.selected,
+		"time": player.current_animation_position if player else 0.0,
+		"playing": player.is_playing() if player else false,
+		"range": stage.preview_range, "cut": _cut_button.button_pressed,
+		"speed": _speed.value, "loop": _loop.button_pressed, "in_place": _in_place.button_pressed,
+		"orbit": _options["auto_rotate"].button_pressed, "locked": stage.model_transform_locked,
+		"grid": _options["grid"].button_pressed}
+	_motion.start(stage, _motion_assignments())
+	stage.lock_model_transform(true)
+	_set_cut_enabled(false)
+	_set_animation_speed(1.0)
+	_in_place.button_pressed = true
+	_options["auto_rotate"].button_pressed = false
+	_options["grid"].button_pressed = true
+	_feedback("Test pohybu · WASD · Shift běh · Mezerník skok · C postoj · E útok · Esc konec")
+
+
+func _stop_motion_test() -> void:
+	if not _motion.enabled:
+		return
+	_motion.stop(stage)
+	stage.restore_camera(_motion_before.camera, false)
+	stage.lock_model_transform(_motion_before.locked)
+	_options["auto_rotate"].button_pressed = _motion_before.orbit
+	_options["grid"].button_pressed = _motion_before.grid
+	_in_place.button_pressed = _motion_before.in_place
+	_loop.button_pressed = _motion_before.loop
+	_set_animation_speed(_motion_before.speed)
+	var index: int = _motion_before.clip
+	if index >= 0 and index < stage.clips.size():
+		_select_clip(index, _motion_before.playing)
+		if _motion_before.cut:
+			_set_cut_enabled(true)
+			_restore_cut([_motion_before.range.x, _motion_before.range.y])
+		stage.seek(_motion_before.time)
+	_motion_before.clear()
+	_feedback("Test pohybu ukončen.")
+
+
+func _play_motion_clip(index: int, loop: bool) -> void:
+	_loop.button_pressed = loop
+	_select_clip(index, true)
+
+
+func _motion_input_enabled() -> bool:
+	var focus := get_viewport().gui_get_focus_owner()
+	return _motion.enabled and not _loading and not stage.capture_in_progress and get_window().has_focus() \
+		and not focus is LineEdit and not focus is TextEdit
+
+
+func _input(event: InputEvent) -> void:
+	if not _motion_input_enabled():
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.ctrl_pressed and stage.get_global_rect().has_point(event.position):
+			_motion_attack()
+			get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventKey or event.echo or event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
+		return
+	var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+	match key:
+		KEY_W, KEY_A, KEY_S, KEY_D:
+			pass
+		KEY_SPACE:
+			if event.pressed:
+				_motion.jump()
+		KEY_C:
+			if event.pressed:
+				_motion.crouch_press()
+			else:
+				_motion.crouch_release()
+		KEY_E:
+			if event.pressed:
+				_motion_attack()
+		_:
+			return
+	get_viewport().set_input_as_handled()
+
+
+func _motion_attack() -> void:
+	if not _motion.attack(stage):
+		_feedback("Útok nemá přiřazený klip. Použij Animace → Přiřazení klipů testu pohybu.", true)
 
 
 func _animation_frame_step(clip: Animation) -> float:
@@ -715,6 +927,7 @@ func _show_help() -> void:
 	_help.dialog_text += "\n\n" + tr(
 		"Záložka ⓘ ukazuje údaje výběru ve stromu scény. Ctrl+T otevře terminál. Příkaz help vypíše ovládání."
 	)
+	_help.dialog_text += "\n\n" + tr("Animace → Test pohybu: WASD chůze, Shift běh, mezerník skok, krátké C přikrčení, podržení C leh, E nebo Ctrl + levý klik útok, Esc konec.")
 	_help.popup_centered()
 
 
@@ -1179,6 +1392,8 @@ func _scene_context_action(action: int, kind: String, data: Variant) -> void:
 			elif kind == "model":
 				stage.lock_model_transform(not stage.model_transform_locked)
 			_outline.refresh_part_states()
+		SceneOutline.Action.BIND_MOTION:
+			_show_motion_bindings(int(data) if kind == "clip" else -1)
 		SceneOutline.Action.PLAY:
 			_choose_clip(int(data))
 			if stage.animation_player and not stage.animation_player.is_playing():
@@ -1701,6 +1916,16 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	_baked_guide_button = _button(head, "Otevřít prohlížečovou verzi LOD0",
 		func(): _open_path(_baked_guide_path))
 	_baked_guide_button.hide()
+	_portrait_lighting = CheckButton.new()
+	_portrait_lighting.text = "Portrétní světlo"
+	_portrait_lighting.tooltip_text = "Měkké klíčové světlo, silnější výplň a teplý odlesk pro zapečenou hlavu."
+	_portrait_lighting.toggled.connect(_set_portrait_lighting)
+	head.add_child(_portrait_lighting)
+	_portrait_lighting.hide()
+	_game_guide_button = _button(head, "Náhled jako ve hře", _open_guide_game_view)
+	_game_guide_button.hide()
+	_head_blend_button = _button(head, "Otevřít originál v Blenderu", _open_head_blend)
+	_head_blend_button.hide()
 	_head_xray = CheckButton.new()
 	_head_xray.text = "Rentgen kostry"
 	_head_xray.disabled = true
@@ -1731,22 +1956,36 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	var preset := HBoxContainer.new()
 	lighting.add_child(preset)
 	_label(preset, "Předvolba", 14, WHITE).custom_minimum_size.x = 84
-	_hdri_picker = OptionButton.new()
-	_hdri_picker.size_flags_horizontal = SIZE_EXPAND_FILL
-	for label in ["Venku · zataženo", "Čistá obloha", "Měsíční světlo"]:
-		_hdri_picker.add_item(label)
-	_hdri_picker.select(0)
-	_hdri_picker.tooltip_text = "Vestavěná panoramata Poly Haven"
-	_hdri_picker.item_selected.connect(_choose_hdri)
-	preset.add_child(_hdri_picker)
-	_primary_light(lighting, "intensity", "Klíčové světlo", 5.0, 1.0, stage.light_intensity)
+	_light_preset = OptionButton.new()
+	_light_preset.size_flags_horizontal = SIZE_EXPAND_FILL
+	for entry: Dictionary in LIGHT_PRESETS:
+		_light_preset.add_item(entry.title)
+	_light_preset.item_selected.connect(_choose_light_preset)
+	for index in range(GUIDE_STUDIO_PRESET, LIGHT_PRESETS.size()):
+		_light_preset.set_item_disabled(index, true)
+	preset.add_child(_light_preset)
+	var switches := HFlowContainer.new()
+	lighting.add_child(switches)
+	_toggle(switches, "light_on", "Přímé světlo", true, stage.light_enabled)
+	_toggle(switches, "hdri_on", "HDRI", true, stage.hdri_enabled)
+	_toggle(switches, "reflections", "Odrazy HDRI", true, stage.reflections_enabled)
+	_primary_light(lighting, "intensity", "Intenzita klíčového světla", 5.0, 1.0, stage.light_intensity)
 	_primary_light(lighting, "fill", "Výplňové světlo", 3.0, 0.30, stage.fill_intensity)
 	_primary_light(lighting, "rim", "Obrysové světlo", 3.0, 0.15, stage.rim_intensity)
+	_primary_light(lighting, "direct_specular", "Přímé odlesky", 1.0, 1.0, stage.direct_specular)
+	_slider(lighting, "light_size", "Měkkost stínu", 0.0, 18.0, 0.5, 0.0, stage.light_size, "°")
 	_make_light_direction(lighting)
 	lighting = _section(_lighting_page, "Rozšířené osvětlení", true, false)
 	_hdri_name = _label(lighting, "", 13, MUTED)
 	_hdri_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_hdri_name.hide()
+	_hdri_picker = OptionButton.new()
+	_hdri_picker.size_flags_horizontal = SIZE_EXPAND_FILL
+	for label: String in HDRI_NAMES:
+		_hdri_picker.add_item(label)
+	_hdri_picker.tooltip_text = "Vestavěná panoramata Poly Haven"
+	_hdri_picker.item_selected.connect(_choose_hdri)
+	lighting.add_child(_hdri_picker)
 	var actions := HBoxContainer.new()
 	lighting.add_child(actions)
 	_button(actions, "Načíst HDRI", func(): _hdri_dialog.popup_centered_ratio(0.64))
@@ -1755,8 +1994,11 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	lighting.add_child(sky)
 	_sky_picker = OptionButton.new()
 	_sky_picker.size_flags_horizontal = SIZE_EXPAND_FILL
-	for name in ["Obloha HDRI", "Den · Slunce", "Noc · Měsíc", "Cyklus dne a noci"]:
+	for name in ["Obloha HDRI", "Den · Slunce", "Noc · Měsíc", "Cyklus dne a noci",
+			"Hlava · ateliér 1419", "Hlava · venkovní 1419"]:
 		_sky_picker.add_item(name)
+	for index in range(Stage.GUIDE_STUDIO_MODE, _sky_picker.item_count):
+		_sky_picker.set_item_disabled(index, true)
 	_sky_picker.select(0)
 	_sky_picker.item_selected.connect(func(index: int):
 		_with_loading(tr(_sky_picker.get_item_text(index)), _select_sky.bind(index, true))
@@ -1766,16 +2008,17 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	_aim_light.disabled = true
 	_make_day_cycle_controls(lighting)
 	_toggle(lighting, "sky_source", "Zobrazit zdroj světla", true, stage.source_visible)
-	var switches := HBoxContainer.new()
-	lighting.add_child(switches)
-	_toggle(switches, "hdri_on", "HDRI", true, stage.hdri_enabled)
-	_toggle(switches, "light_on", "Přímé světlo", true, stage.light_enabled)
-	_toggle(switches, "reflections", "Odrazy HDRI", true, stage.reflections_enabled)
-	_slider(lighting, "hdri_intensity", "Intenzita HDRI", 0.0, 3.0, 0.05, 1.0, stage.hdri_intensity)
+	_slider(lighting, "hdri_intensity", "Intenzita HDRI", 0.0, 3.0, 0.01, 1.0, stage.hdri_intensity)
 	_slider(lighting, "hdri_rotation", "Otočení HDRI", -180.0, 180.0, 1.0, 0.0,
 		func(v: float): stage.hdri_orientation(v), "°")
 	_slider(lighting, "azimuth", "Azimut světla", -180.0, 180.0, 1.0, _azimuth, _set_azimuth, "°")
-	_slider(lighting, "elevation", "Výška světla", -5.0, 90.0, 1.0, _elevation, _set_elevation, "°")
+	_slider(lighting, "elevation", "Výška světla", -5.0, 90.0, 0.01, _elevation, _set_elevation, "°")
+	for id: String in PORTRAIT_LIGHT_VALUES:
+		var option: Control = _options[id]
+		if option is HSlider and id not in ["azimuth", "elevation"]:
+			option.value_changed.connect(_mark_manual_lighting)
+		elif option is CheckBox:
+			option.toggled.connect(_mark_manual_lighting)
 
 	_section(_material_page, "Přehrávání animace").add_child(_animation_controls)
 	_parts_section = _section(_material_page, "Díly a materiály", true, false)
@@ -2016,7 +2259,7 @@ func _refresh_guide_hair_picker() -> void:
 	_guide_hair_picker.visible = model != null and not model.guide_hair_palette.is_empty()
 	if not _guide_hair_picker.visible:
 		return
-	_guide_hair_picker.add_item(tr("Výchozí parametry shaderu"))
+	_guide_hair_picker.add_item(tr("Kaštanová 1419") if model.guide_game_materials else tr("Výchozí parametry shaderu"))
 	_guide_hair_picker.set_item_metadata(0, "")
 	var selected := 0
 	for id: String in model.guide_hair_palette:
@@ -2037,6 +2280,90 @@ func _update_baked_guide_button() -> void:
 		if sibling != _path and FileAccess.file_exists(sibling):
 			_baked_guide_path = sibling
 	_baked_guide_button.visible = not _baked_guide_path.is_empty()
+	_head_blend_path = ""
+	if name == "hlava2_stredni_uces_v13_top" and _path.get_extension().to_lower() == "blend":
+		_head_blend_path = _path
+	elif name.begins_with("hlava2_stredni_guide_") or name == "brad_pitt_1419_guide_clump":
+		var folder := _path.get_base_dir()
+		if folder.get_file() == "gltf_prohlizec":
+			folder = folder.get_base_dir()
+		var scene := folder.path_join("hlava2_stredni_uces_v13_top.blend")
+		if FileAccess.file_exists(scene):
+			_head_blend_path = scene
+	_head_blend_button.visible = not _head_blend_path.is_empty()
+
+
+func _open_head_blend() -> void:
+	if not FileAccess.file_exists(_head_blend_path):
+		_feedback("Původní scéna Blenderu chybí.", true)
+		return
+	var blender := BlendMaterials.find_blender(_saved_blender_location())
+	if blender.is_empty():
+		_feedback("Vyber umístění Blenderu a znovu otevři původní scénu.", true)
+		_show_blender_picker()
+	elif OS.create_process(blender, PackedStringArray([_head_blend_path])) < 0:
+		_feedback("Blender se nepodařilo spustit.", true)
+
+
+func _choose_light_preset(index: int) -> void:
+	_portrait_lighting.button_pressed = false
+	if index == 0:
+		_light_preset.select(0)
+		return
+	var preset: Dictionary = LIGHT_PRESETS[index]
+	_select_sky(preset.sky, preset.sky != 0)
+	if preset.sky == 0 and _background_option.selected == 3 and index == 2:
+		_set_background(0)
+	var values := LIGHT_PRESET_DEFAULTS.merged(preset.values, true)
+	if index == 3:
+		values.merge({"direct_specular": 0.50, "light_size": 0.0}, true)
+	_set_light_options(values)
+	_light_preset.select(index)
+
+
+func _open_guide_game_view() -> void:
+	if not stage.model or not stage.model.guide_game_materials:
+		return
+	_choose_light_preset(GUIDE_STUDIO_PRESET)
+	_set_display(0)
+	_options["grid"].button_pressed = false
+	_options["floor"].button_pressed = false
+	_options["ortho"].button_pressed = false
+	stage.model.select_guide_hair_preset("")
+	_refresh_guide_hair_picker()
+	stage.restore_camera({"target": [0.0, 0.065, 0.0], "yaw": 0.45, "pitch": 0.04, "distance": 0.52}, false)
+
+
+func _mark_manual_lighting(_value: Variant = null) -> void:
+	_light_preset.select(0)
+
+
+func _set_portrait_lighting(enabled: bool) -> void:
+	_mark_manual_lighting()
+	if enabled:
+		_portrait_previous["sky"] = _sky_picker.selected
+		for id: String in PORTRAIT_LIGHT_VALUES:
+			var control: Control = _options[id]
+			_portrait_previous[id] = control.value if control is HSlider else control.button_pressed
+		stage.portrait_light_rig(true)
+		_select_sky(0)
+		_set_light_options(PORTRAIT_LIGHT_VALUES)
+	elif not _portrait_previous.is_empty():
+		stage.portrait_light_rig(false)
+		_select_sky(_portrait_previous.sky)
+		_set_light_options(_portrait_previous)
+		_portrait_previous.clear()
+
+
+func _set_light_options(values: Dictionary) -> void:
+	for id: String in values:
+		if not _options.has(id):
+			continue
+		var control: Control = _options[id]
+		if control is HSlider:
+			control.value = values[id]
+		else:
+			control.button_pressed = values[id]
 
 
 func _choose_guide_hair_preset(index: int) -> void:
@@ -2706,6 +3033,8 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 	var label := "Převádím scénu v Blenderu…" if importer is BlendMaterials else "Načítám…"
 	if not _begin_loading(path.get_file(), path, label):
 		return false
+	_stop_motion_test()
+	var was_baked := stage.model != null and stage.model.baked_guide_preview
 	var previous_hair_preset: Variant = null
 	if stage.model and not stage.model.guide_hair_palette.is_empty() and (keep_lod_family or path == _path):
 		previous_hair_preset = stage.model.guide_hair_preset
@@ -2758,6 +3087,7 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 		await _paint_loading()
 	if path != _path and not keep_lod_family:
 		_detail_points.replace([])
+		_motion_clip_overrides.clear()
 	_path = path
 	_head_filter.select(0)
 	_head_filter.disabled = false
@@ -2765,6 +3095,19 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 		importer.select_guide_hair_preset(previous_hair_preset)
 	_refresh_guide_hair_picker()
 	_update_baked_guide_button()
+	var guide := stage.model.guide_game_materials
+	_game_guide_button.visible = guide
+	for index in range(GUIDE_STUDIO_PRESET, _light_preset.item_count):
+		_light_preset.set_item_disabled(index, not guide)
+	for index in range(Stage.GUIDE_STUDIO_MODE, _sky_picker.item_count):
+		_sky_picker.set_item_disabled(index, not guide)
+	if not guide and _sky_picker.selected >= Stage.GUIDE_STUDIO_MODE:
+		_select_sky(0)
+	_portrait_lighting.visible = stage.model.baked_guide_preview
+	if not stage.model.baked_guide_preview:
+		_portrait_lighting.button_pressed = false
+	elif not was_baked:
+		_portrait_lighting.button_pressed = true
 	_head_xray.disabled = stage._skeletons.is_empty()
 	_texture_directory = texture_directory
 	_textures_button.disabled = not path.get_extension().to_lower() in ["glb", "gltf"]
@@ -2985,6 +3328,7 @@ func _show_view_save() -> void:
 
 
 func _save_view_to(path: String) -> void:
+	_stop_motion_test()
 	if _path.is_empty():
 		return
 	if not path.to_lower().ends_with(".wobview"):
@@ -2999,6 +3343,8 @@ func _save_view_to(path: String) -> void:
 		"hdri": ViewFile.pack_path(path, _hdri_path),
 		"hdri_preset": _hdri_picker.selected,
 		"sky_mode": _sky_picker.selected,
+		"light_preset": _light_preset.selected,
+		"portrait_lighting": _portrait_lighting.button_pressed,
 		"options": options,
 		"background": _background_option.selected,
 		"background_color": _background_color.color.to_html(),
@@ -3011,6 +3357,7 @@ func _save_view_to(path: String) -> void:
 		"hidden_parts": stage.hidden_parts_state(),
 		"material_previews": _editor_materials.snapshot(path),
 		"detail_points": _detail_points.marks.duplicate(true),
+		"motion_clips": _motion_clip_overrides,
 		"camera": stage.camera_state(),
 		"model_transform": stage.model_transform_state(),
 		"clip": str(stage.current_clip),
@@ -3044,10 +3391,19 @@ func _open_view(path: String) -> bool:
 	stage.restore_hidden_parts(state.get("hidden_parts", []))
 	_editor_materials.restore(state.get("material_previews", []), path)
 	_detail_points.replace(state.get("detail_points", []))
+	_motion_clip_overrides.clear()
+	var motion_bindings: Variant = state.get("motion_clips", {})
+	if motion_bindings is Dictionary:
+		for role: String in MotionTest.ROLES:
+			if motion_bindings.get(role) is String:
+				_motion_clip_overrides[role] = motion_bindings[role]
 	_outline.rebuild(stage, _path, _editor_materials.targets, _detail_points.marks)
 	_refresh_object_info()
 	_view_path = path
+	_portrait_lighting.button_pressed = stage.model.baked_guide_preview and state.get("portrait_lighting", false) == true
 	var options: Variant = state.get("options", {})
+	_options["direct_specular"].value = 1.0
+	_options["light_size"].value = 12.0 if _portrait_lighting.button_pressed else 0.0
 	if not options is Dictionary or not options.get("model_axes") is bool:
 		_options["model_axes"].button_pressed = false
 	if options is Dictionary:
@@ -3099,6 +3455,10 @@ func _open_view(path: String) -> bool:
 	var hdri: Variant = state.get("hdri", "")
 	if hdri is String and not hdri.is_empty():
 		await _load_hdri(ViewFile.unpack_path(path, hdri))
+	var light_preset: Variant = state.get("light_preset", 0)
+	var preset_index := clampi(int(light_preset), 0, LIGHT_PRESETS.size() - 1) \
+		if light_preset is float or light_preset is int else 0
+	_light_preset.select(0 if _light_preset.is_item_disabled(preset_index) else preset_index)
 	return true
 
 
@@ -3293,9 +3653,13 @@ func _set_animation_speed(value: Variant) -> void:
 	_transport_speed.set_value_no_signal(speed)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not stage:
 		return
+	if _motion_input_enabled() and not Input.is_physical_key_pressed(KEY_CTRL):
+		var axes := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
+			float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S)))
+		_motion.step(delta, stage, axes, Input.is_physical_key_pressed(KEY_SHIFT), _play_motion_clip)
 	if _loading_importer:
 		_refresh_loading_progress()
 	if _sky_picker.selected == Stage.CYCLE_SKY_MODE:
@@ -3310,6 +3674,7 @@ func _process(_delta: float) -> void:
 
 
 func _set_azimuth(value: float) -> void:
+	_mark_manual_lighting()
 	_azimuth = value
 	_light_azimuth.set_value_no_signal(value)
 	_options.azimuth.set_value_no_signal(value)
@@ -3318,6 +3683,7 @@ func _set_azimuth(value: float) -> void:
 
 
 func _set_elevation(value: float) -> void:
+	_mark_manual_lighting()
 	_elevation = value
 	_light_elevation.set_value_no_signal(value)
 	_options.elevation.set_value_no_signal(value)
@@ -3355,9 +3721,12 @@ func _choose_hdri(index: int) -> void:
 
 
 func _select_sky(index: int, show_panorama := false) -> void:
+	_mark_manual_lighting()
+	if _sky_picker.is_item_disabled(index):
+		index = 0
 	_sky_picker.select(index)
 	stage.sky_mode(index)
-	_aim_light.disabled = index == 0
+	_aim_light.disabled = index == 0 or index >= Stage.GUIDE_STUDIO_MODE
 	_cycle_controls.visible = index == Stage.CYCLE_SKY_MODE
 	_options["elevation"].editable = index != Stage.CYCLE_SKY_MODE
 	if show_panorama:
@@ -3497,6 +3866,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
 	if key == KEY_ESCAPE and _active_blend:
 		_cancel_blend()
+	elif key == KEY_ESCAPE and _motion.enabled:
+		_stop_motion_test()
 	elif key == KEY_ESCAPE and _detail_points.cancel():
 		_set_status("Označování zrušeno.", false)
 	elif key == KEY_ESCAPE and _panel_menu_owner != null:

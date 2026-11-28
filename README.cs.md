@@ -6,14 +6,15 @@ Offline desktopový prohlížeč GLB, glTF, FBX, OBJ, STL a 3MF pro kontrolu geo
 
 ![Robot Studio Courier a šest ikonových záložek](screenshots/viewer-159-inspector.png)
 
-## Novinky ve verzi 1.5.9
+## Novinky ve verzi 1.5.10
 
-- Při načítání modelu vidíš aktuální krok a uplynulý čas. OBJ a STL zobrazují procenta při zpracování geometrie. Ostatní fáze ukazuje pohyblivý pruh. Převod Blenderu má průběžné zprávy a lze ho zrušit.
-- Ve stromu Scéna přidej bod nebo tažením vyznač oblast, pojmenuj ji a připoj komentář. Výběrem se vrátíš k uloženému pohledu a snímku animace. Značky se ukládají v relaci `.wobview`.
-- Pravý panel má šest ikonových záložek s českými a anglickými popisky. Záložka Hlava umí izolovat pojmenované plochy očí, úst nebo zubů a zobrazit existující kosti skrz síť.
-- Záložka Kostra sdružuje šablony, klouby, váhy a klipy. Nové exporty GLB s kostrou obsahují údaje o Vieweru a RIGELIO Studio.
+- **Test pohybu** používá WASD, Shift, mezerník a C. Klipy přiřadíš v nabídce Animace nebo pravým kliknutím ve stromu scény.
+- **Náhled jako ve hře** používá herní dvojici shaderů a nastavení ukázky Hlava č. 2. Osvětlení nabízí ruční režim, odlesky a předvolby.
+- Záložka Hlava nabízí [Portrétní světlo](docs/tutorial.cs.md) pro zapečený náhled Guide Clump.
+- Viewer rozpozná samostatný GLB i glTF s externími texturami. Vlasové karty zachovávají prahy průhlednosti a strniště plynulý přechod.
+- Produkční LOD používá původní shadery a datové atlasy. V záložce Hlava lze přepínat dostupné barvy vlasů a otevřít zapečený náhled.
 
-[Přehled změn a snímky](docs/releases/1.5.9.md#česky)
+[Přehled změn](docs/releases/1.5.10.md#česky) · [Předchozí snímky](docs/releases/1.5.9.md)
 
 ## Den a noc
 
@@ -23,7 +24,7 @@ Offline desktopový prohlížeč GLB, glTF, FBX, OBJ, STL a 3MF pro kontrolu geo
 
 ## Stažení a spuštění
 
-V [nejnovějším vydání](https://github.com/RIGELIO/wob-model-viewer/releases/latest) najdeš instalační EXE pro **Windows x86-64** a balíček `.deb` pro **Debian a Ubuntu x86-64**. Balíček otevři ve správci balíčků nebo použij `sudo apt install ./wob-model-viewer_1.5.9_amd64.deb`. Vyber přenosný ZIP pro svůj systém. Po rozbalení spusť **WoB Model Viewer.exe** ve Windows nebo **wob-model-viewer** v Linuxu. Pokud linuxový rozbalovací nástroj odebral oprávnění ke spuštění, obnov je příkazem `chmod +x wob-model-viewer wob-gif`. Vše potřebné ke spuštění je v balíčku. Použij aktuální grafický ovladač.
+V [nejnovějším vydání](https://github.com/RIGELIO/wob-model-viewer/releases/latest) najdeš instalační EXE pro **Windows x86-64** a balíček `.deb` pro **Debian a Ubuntu x86-64**. Balíček otevři ve správci balíčků nebo použij `sudo apt install ./wob-model-viewer_1.5.10_amd64.deb`. Vyber přenosný ZIP pro svůj systém. Po rozbalení spusť **WoB Model Viewer.exe** ve Windows nebo **wob-model-viewer** v Linuxu. Pokud linuxový rozbalovací nástroj odebral oprávnění ke spuštění, obnov je příkazem `chmod +x wob-model-viewer wob-gif`. Vše potřebné ke spuštění je v balíčku. Použij aktuální grafický ovladač.
 
 Instalátor Windows a balíček DEB v Linuxu automaticky zaregistrují **.glb**, **.gltf**, **.fbx**, **.obj**, **.stl**, **.3mf** a **.wobview**. Pro otevírání dvojklikem zvol **WoB Model Viewer** ve výchozích aplikacích systému nebo přes **Otevřít v programu**. Instalátor Windows nastaví Viewer pro dosud neregistrované pohledy `.wobview` a na poslední stránce nabídne otevření nastavení výchozích aplikací. U přenosné verze spusť ve Windows **Register-FileTypes.cmd** nebo v Linuxu `sh register-file-types.sh`. Linuxový skript používá `shared-mime-info` a `desktop-file-utils`. Po přemístění přenosné aplikace registraci zopakuj.
 

@@ -28,6 +28,11 @@ const COLOR_MODE := 7
 const UV0_MODE := 8
 const UV2_MODE := 9
 const CYCLE_SKY_MODE := 3
+const GUIDE_STUDIO_MODE := 4
+const GUIDE_OUTDOOR_MODE := 5
+const FILL_LIGHT_ROTATION := Vector3(-25.0, 48.0, 0.0)
+const RIM_LIGHT_ROTATION := Vector3(-32.0, 155.0, 0.0)
+const PORTRAIT_KEY_COLOR := Color("#fff1de")
 const ATTRIBUTE_SHADER = preload("res://attribute_preview.gdshader")
 const WIREFRAME_SHADER = preload("res://wireframe_preview.gdshader")
 const QUAD_LINE_SHADER := """
@@ -55,6 +60,8 @@ var camera: Camera3D
 var environment: Environment
 var sunlight: DirectionalLight3D
 var _fill_light: DirectionalLight3D
+var _guide_fill: OmniLight3D
+var _guide_sky: ProceduralSkyMaterial
 var _rim_light: DirectionalLight3D
 var model: Materials
 var clips: Array[Dictionary]
@@ -85,6 +92,7 @@ var _motion_node: Node3D
 var _motion_bone := -1
 var _motion_origin := Vector3.ZERO
 var _manual_light := Vector2(-35.0, 42.0)
+var _portrait_light := false
 var _night_mix := 0.0
 var _source_strength := 1.0
 var _cycle_playing := false
@@ -175,8 +183,14 @@ func _ready() -> void:
 	sunlight = DirectionalLight3D.new()
 	sunlight.shadow_enabled = true
 	viewport_3d.add_child(sunlight)
-	_fill_light = _auxiliary_light(Vector3(-25.0, 48.0, 0.0), 0.30)
-	_rim_light = _auxiliary_light(Vector3(-32.0, 155.0, 0.0), 0.15)
+	_fill_light = _auxiliary_light(FILL_LIGHT_ROTATION, 0.30)
+	_rim_light = _auxiliary_light(RIM_LIGHT_ROTATION, 0.15)
+	_guide_fill = OmniLight3D.new()
+	_guide_fill.light_color = Color(0.78, 0.87, 1.0)
+	_guide_fill.omni_range = 4.0
+	_guide_fill.position = Vector3(-0.9, 0.25, 0.85)
+	_guide_fill.hide()
+	viewport_3d.add_child(_guide_fill)
 	light_direction(-35.0, 42.0)
 	light_intensity(_direct_strength)
 
@@ -573,6 +587,12 @@ func set_model_gizmo_enabled(enabled: bool) -> void:
 		_model_gizmo.cancel_drag()
 
 
+func move_motion_preview(transform: Transform3D, camera_delta: Vector3) -> void:
+	_model_placement.transform = transform
+	_center += camera_delta
+	_update_camera()
+
+
 func lock_model_transform(locked: bool) -> void:
 	model_transform_locked = locked
 	set_model_gizmo_enabled(_model_gizmo_enabled)
@@ -694,8 +714,10 @@ func _update_camera() -> void:
 		return
 	camera.position = _center + _orbit_direction() * _distance
 	camera.look_at(_center)
-	camera.near = maxf(0.00001, minf(_distance * 0.12, _radius * 0.03))
-	camera.far = maxf(1.0, _distance + _radius * 54.0)
+	camera.near = 0.02 if _sky_mode >= GUIDE_STUDIO_MODE \
+		else maxf(0.00001, minf(_distance * 0.12, _radius * 0.03))
+	camera.far = 30.0 if _sky_mode >= GUIDE_STUDIO_MODE \
+		else maxf(1.0, _distance + _radius * 54.0)
 	camera.size = 2.0 * _distance * tan(deg_to_rad(camera.fov * 0.5))
 
 
@@ -878,6 +900,10 @@ func light_direction(azimuth: float, elevation: float) -> void:
 		_update_day_cycle()
 	else:
 		sunlight.rotation_degrees = Vector3(-elevation, azimuth, 0)
+		if _sky_mode >= GUIDE_STUDIO_MODE:
+			var key := sunlight.basis.z
+			var rim := Vector3(-key.x * 0.9, 0.38, -key.z * 0.9).normalized()
+			_rim_light.basis = Basis.looking_at(-rim)
 		_update_light_source()
 
 
@@ -894,8 +920,27 @@ func _auxiliary_light(direction: Vector3, intensity: float) -> DirectionalLight3
 	return light
 
 
+func portrait_light_rig(enabled: bool) -> void:
+	_portrait_light = enabled
+	if _sky_mode == 0:
+		sunlight.light_color = PORTRAIT_KEY_COLOR if enabled else Color.WHITE
+	_fill_light.rotation_degrees = Vector3(-25.0, -124.0, 0.0) if enabled else FILL_LIGHT_ROTATION
+	_rim_light.rotation_degrees = Vector3(-32.0, 62.0, 0.0) if enabled else RIM_LIGHT_ROTATION
+	_rim_light.light_color = Color("#ffe5c8") if enabled else Color.WHITE
+
+
+func direct_specular(value: float) -> void:
+	for light: Light3D in [sunlight, _fill_light, _rim_light, _guide_fill]:
+		light.light_specular = value
+
+
+func light_size(degrees: float) -> void:
+	sunlight.light_angular_distance = degrees
+
+
 func fill_intensity(value: float) -> void:
 	_fill_light.light_energy = value
+	_guide_fill.light_energy = value
 
 
 func rim_intensity(value: float) -> void:
@@ -911,7 +956,7 @@ func hdri_orientation(degrees: float) -> void:
 func hdri_intensity(value: float) -> void:
 	_sky_material.energy_multiplier = value
 	_celestial_sky.set_shader_parameter("exposure", value)
-	environment.ambient_light_energy = 1.0 if _sky_material.panorama else value
+	environment.ambient_light_energy = value if _sky_mode >= GUIDE_STUDIO_MODE or not _sky_material.panorama else 1.0
 
 
 func hdri_enabled(enabled: bool) -> void:
@@ -926,13 +971,17 @@ func hdri_enabled(enabled: bool) -> void:
 
 func light_enabled(enabled: bool) -> void:
 	sunlight.visible = enabled
-	_fill_light.visible = enabled
+	_fill_light.visible = enabled and _sky_mode < GUIDE_STUDIO_MODE
+	_guide_fill.visible = enabled and _sky_mode >= GUIDE_STUDIO_MODE
 	_rim_light.visible = enabled
 	_update_light_source()
 
 
 func sky_mode(index: int) -> void:
+	var was_guide := _sky_mode >= GUIDE_STUDIO_MODE
 	_sky_mode = index
+	if was_guide or index >= GUIDE_STUDIO_MODE:
+		_set_guide_environment(index)
 	if index == CYCLE_SKY_MODE:
 		environment.sky.radiance_size = Sky.RADIANCE_SIZE_256
 		environment.sky.process_mode = Sky.PROCESS_MODE_REALTIME
@@ -940,7 +989,11 @@ func sky_mode(index: int) -> void:
 		environment.sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC
 		environment.sky.radiance_size = Sky.RADIANCE_SIZE_128
 	environment.sky.sky_material = _sky_material if index == 0 else _celestial_sky
+	if index >= GUIDE_STUDIO_MODE:
+		environment.sky.sky_material = _guide_sky
+		environment.sky.radiance_size = Sky.RADIANCE_SIZE_256
 	hdri_orientation(_hdri_angle)
+	hdri_intensity(_sky_material.energy_multiplier)
 	hdri_enabled(_hdri_on)
 	if index == CYCLE_SKY_MODE:
 		_update_day_cycle()
@@ -950,9 +1003,46 @@ func sky_mode(index: int) -> void:
 	_celestial_sky.set_shader_parameter("night_mix", _night_mix)
 	_celestial_sky.set_shader_parameter("source_is_moon", index == 2)
 	_celestial_sky.set_shader_parameter("source_strength", 1.0)
-	sunlight.light_color = Color.WHITE if index == 0 else Color("#a9c6ff" if index == 2 else "#ffe8cb")
+	if index == 0:
+		sunlight.light_color = PORTRAIT_KEY_COLOR if _portrait_light else Color.WHITE
+	elif index == GUIDE_STUDIO_MODE:
+		sunlight.light_color = Color(1.0, 0.96, 0.90)
+	elif index == GUIDE_OUTDOOR_MODE:
+		sunlight.light_color = Color(1.0, 0.94, 0.82)
+	else:
+		sunlight.light_color = Color("#a9c6ff" if index == 2 else "#ffe8cb")
 	light_intensity(_direct_strength)
 	light_direction(_manual_light.x, _manual_light.y)
+
+
+func _set_guide_environment(index: int) -> void:
+	var guide := index >= GUIDE_STUDIO_MODE
+	var outdoor := index == GUIDE_OUTDOOR_MODE
+	if guide:
+		if not _guide_sky:
+			_guide_sky = ProceduralSkyMaterial.new()
+			_guide_sky.ground_bottom_color = Color(0.08, 0.09, 0.11)
+			_guide_sky.ground_horizon_color = Color(0.18, 0.19, 0.22)
+		_guide_sky.sky_top_color = Color(0.09, 0.27, 0.66) if outdoor else Color(0.14, 0.16, 0.21)
+		_guide_sky.sky_horizon_color = Color(0.45, 0.65, 0.88) if outdoor else Color(0.24, 0.26, 0.30)
+	environment.ambient_light_sky_contribution = 0.65 if guide else 1.0
+	environment.ambient_light_color = Color(0.45, 0.43, 0.40) if guide else Color("#bfc7d7")
+	environment.tonemap_exposure = 1.05 if guide else 1.0
+	environment.tonemap_white = 6.0 if guide else 1.0
+	environment.ssao_enabled = guide
+	environment.ssao_radius = 0.06 if guide else 1.0
+	environment.ssao_intensity = 0.95 if guide else 2.0
+	environment.adjustment_enabled = guide
+	environment.adjustment_contrast = 1.05 if guide else 1.0
+	environment.adjustment_saturation = 1.04 if guide else 1.0
+	sunlight.shadow_opacity = 0.76 if guide else 1.0
+	sunlight.shadow_bias = 0.006 if guide else 0.1
+	sunlight.shadow_normal_bias = 0.30 if guide else 2.0
+	sunlight.directional_shadow_max_distance = 3.5 if guide else 100.0
+	_rim_light.rotation_degrees = RIM_LIGHT_ROTATION
+	_rim_light.light_color = Color(1.0, 0.87, 0.72) if guide else Color.WHITE
+	light_enabled(sunlight.visible)
+	_update_camera()
 
 
 func sky_cycle_play(enabled: bool) -> void:
@@ -1020,7 +1110,8 @@ func reflections_enabled(enabled: bool) -> void:
 
 
 func reset_hdri() -> bool:
-	environment.ambient_light_color = Color("#bfc7d7")
+	if _sky_mode < GUIDE_STUDIO_MODE:
+		environment.ambient_light_color = Color("#bfc7d7")
 	var found := select_hdri(0)
 	if not found:
 		_set_panorama(null)

@@ -163,3 +163,32 @@ The three built-in panoramas are available offline. Godot notices are bundled wi
 ## License
 
 © 2026 RIGELIO Studio. The MIT license permits use, modification and redistribution with the copyright and license notice. See [LICENSE](LICENSE) and [resource licenses](RESOURCE-LICENSES.md). The application displays its version, copyright and license under **Help → About**.
+
+### Production head and baked preview
+
+Open the production LOD0 with the original atlas and material directories in place. Use the **Head** tab to choose a hair color. **Materials & diagnostics** lists the available shaders and any missing inputs. To compare with the game, use the same HDRI, light intensities and colors, exposure, and camera view.
+
+The precolored `*_prohlizec.glb` and `*_prohlizec.gltf` files use embedded or external PBR textures. For glTF, keep the `.bin` file and `textures` directory at their original relative paths. Toggle **Portrait Lighting** in the **Head** tab. A `.wobview` session saves the toggle and your lighting values.
+
+### Compare with the Head 2 game scene
+
+1. Open the production kit's `hotove/stredni_uces_v13/hlava2_stredni_guide_lod0.glb`. Keep `textury_4k`, `shadery`, and `rozpracovane/podklad_hlavy` under the kit root. For this kit, the viewer looks for the game scene's `vlasy_mikro_4k.gdshader` and `vousy_strniste_shell.gdshader` pair. Check **Materials & diagnostics** for missing materials and textures.
+2. In **Head**, choose **Preview as in game**. It applies the Chestnut 1419 color, the reference camera, and the scene's AgX studio sky and lighting. The **Lighting** tab also offers **Head · 1419 outdoors**. Compare the same LOD, framing, and hair color. Wind changes over time.
+3. **Manual · no preset** lets you adjust the current values. **Key light intensity** sets the main light's strength. Use **Direct highlights** for light highlights, **HDRI reflections** for environment reflections, and **HDRI** for ambient fill. A bright circle in the eye can also come from the panorama or a model texture.
+4. For the original render, select **Open original in Blender** for `hlava2_stredni_uces_v13_top.blend`. In Blender 4.5 LTS, use **Z → Rendered** or **F12**. The viewer's regular .blend import converts the scene for geometry and animation inspection.
+
+### Character movement test
+
+Open a model and choose **Animation → Movement test**. Use WASD to move relative to the camera, Shift to run, and Space to jump. Tap C to crouch and hold C to toggle prone. Press E or Ctrl + left-click the viewport to play the attack clip. Press Esc to restore the previous camera, placement, and playback.
+
+| Action | Example clip names |
+| --- | --- |
+| Idle | `01_Klid`, `Idle` |
+| Walk | `02_Chůze`, `Walk_Cycle` |
+| Run | `03_Beh`, `Run`, `Sprint` |
+| Jump | `Skok`, `Jump` |
+| Crouch and crouch walk | `Přikrčení`, `Crouch`, `CrouchWalk` |
+| Prone and crawl | `Leh`, `Prone`, `Plazeni`, `Crawl` |
+| Attack | `Utok`, `Uder`, `Attack` |
+
+Change the mapping under **Animation → Movement test clip assignments**. In **Scene → Animation clips**, right-click a clip, choose **Assign for movement test…**, then choose the action at the top. **Automatic** uses the clip name and **No clip** disables the assignment. Save the mapping in a `.wobview` session. The test uses simple motion on a flat plane and the model's existing clips.

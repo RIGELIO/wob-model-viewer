@@ -8,7 +8,7 @@ SetCompressor /SOLID zlib
 !include "FileFunc.nsh"
 !define APP "WoB Model Viewer"
 !define EXE "WoB Model Viewer.exe"
-!define VERSION "1.5.9"
+!define VERSION "1.5.10"
 !define DEFAULT_INSTALL_DIR "$LOCALAPPDATA\Programs\${APP}"
 !define INSTALLER_SOURCE "${__FILEDIR__}"
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\RIGELIO.WoBModelViewer"

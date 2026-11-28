@@ -7,7 +7,7 @@ signal visibility_changed_for_mesh(mesh: MeshInstance3D, visible_mesh: bool)
 
 signal context_action(action: int, kind: String, data: Variant)
 
-enum Action { INFO, EDIT, FRAME, VISIBILITY, ISOLATE, SHOW_ALL, LOCK, PLAY, ADD_POINT, EDIT_POINT, REMOVE_POINT, FOCUS_POINT }
+enum Action { INFO, EDIT, FRAME, VISIBILITY, ISOLATE, SHOW_ALL, LOCK, PLAY, ADD_POINT, EDIT_POINT, REMOVE_POINT, FOCUS_POINT, BIND_MOTION }
 
 var tree: Tree
 var _stage: Control
@@ -196,6 +196,8 @@ func _tree_input(event: InputEvent) -> void:
 			_menu.set_item_disabled(_menu.get_item_index(Action.EDIT), _stage.clips.is_empty())
 			if kind == "clip":
 				_menu.add_item(tr("Přehrát klip"), Action.PLAY)
+			if not _stage.clips.is_empty():
+				_menu.add_item(tr("Přiřadit pro test pohybu…"), Action.BIND_MOTION)
 		"detail_points", "detail_add":
 			_menu.add_item(tr("Přidat vlastní bod…"), Action.ADD_POINT)
 		"detail_point":
