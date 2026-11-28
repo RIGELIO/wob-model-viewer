@@ -77,6 +77,12 @@ Changing a textured material's base color first enables **Solid color**, so the 
 3. **Model → Motion Editor** lets you select joints, preview changes and attach marks to bones. **Analyze Motion** checks foot contact, rotation spikes and loop continuity. Select a finding to seek to its time.
 4. To save a GIF, set the interval, FPS and dimensions through **Model → Animation Range**, then choose **Export animation GIF**. The export uses its own interval. Keep the included `wob-gif` or `wob-gif.exe` beside the portable viewer.
 
+## Points, areas and comments
+
+In the current development build, open **Scene → Points → Add custom point**. Click a surface for a point or drag over the viewport for an area, then enter a name and comment. Select the item to restore the saved detail view, camera orientation and model pose. If the model is animated, the saved clip and time are restored. Right-click to edit or remove a point. Save the session as a `.wobview` file to keep the points and comments.
+
+In the **Head** tab, choose **Eyes only**, **Mouth only** or **Teeth only**. The filters use mesh and material names. A fused mesh with a single shared material needs labeled parts first. **Skeleton X-ray** displays existing bones through the model.
+
 ## Create a rig and animation
 
 For an unrigged model, open **Model → Rig & Animation…**. Drop your model from disk into the 3D view.

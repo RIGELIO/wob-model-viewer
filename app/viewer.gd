@@ -2,6 +2,7 @@ extends Control
 
 const UiGlyphs = preload("res://ui_glyphs.gd")
 const SceneOutline = preload("res://scene_outline.gd")
+const SceneDetailPoints = preload("res://tools/scene_detail_points.gd")
 const MaterialInspector = preload("res://material_inspector.gd")
 const ObjectInfo = preload("res://object_info.gd")
 const ViewerTerminal = preload("res://viewer_terminal.gd")
@@ -303,11 +304,14 @@ var _menu_window: MenuButton
 var _window_commands: Array[Callable]
 var _scene_panel: PanelContainer
 var _outline: SceneOutline
+var _detail_points: SceneDetailPoints
 var _editor_materials: MaterialInspector
 var _material_section: VBoxContainer
 var _lighting_section: VBoxContainer
 var _material_page: VBoxContainer
 var _head_page: VBoxContainer
+var _head_filter: OptionButton
+var _head_xray: CheckButton
 var _rig_page: VBoxContainer
 var _lighting_page: VBoxContainer
 var _inspector_tabs: Array[Button]
@@ -1016,6 +1020,14 @@ func _make_viewport(parent: VBoxContainer) -> void:
 	stage = Stage.new()
 	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	area.add_child(stage)
+	_detail_points = SceneDetailPoints.new()
+	_detail_points.stage = stage
+	stage.add_child(_detail_points)
+	_detail_points.feedback.connect(func(message: String, warning: bool): _feedback(message, warning))
+	_detail_points.changed.connect(func():
+		_outline.set_detail_points(_detail_points.marks)
+		_refresh_object_info()
+	)
 	_setup_viewport_tools(tool_strip)
 	_vehicle_picker = OptionButton.new()
 	_vehicle_picker.item_selected.connect(_select_vehicle_state)
@@ -1162,10 +1174,45 @@ func _scene_context_action(action: int, kind: String, data: Variant) -> void:
 			_choose_clip(int(data))
 			if stage.animation_player and not stage.animation_player.is_playing():
 				_toggle_play()
+		SceneOutline.Action.ADD_POINT:
+			_detail_points.start()
+		SceneOutline.Action.EDIT_POINT:
+			_detail_points.edit(int(data))
+		SceneOutline.Action.REMOVE_POINT:
+			_detail_points.remove(int(data))
+		SceneOutline.Action.FOCUS_POINT:
+			_focus_detail_point(int(data))
 	_refresh_object_info()
 
 
+func _focus_detail_point(index: int) -> void:
+	if _loading or index < 0 or index >= _detail_points.marks.size():
+		return
+	var mark := _detail_points.marks[index]
+	if mark.get("clip") is String and not mark.clip.is_empty():
+		if stage.animation_player and str(stage.current_clip) == mark.clip:
+			stage.animation_player.pause()
+			var seconds: Variant = mark.get("time", 0.0)
+			if (seconds is float or seconds is int) and is_finite(float(seconds)):
+				stage.seek(clampf(float(seconds), 0.0, _timeline.max_value))
+		else:
+			_restore_clip(mark.clip, mark.get("time", 0.0))
+	if mark.get("ortho") is bool:
+		_options.ortho.button_pressed = mark.ortho
+	_detail_points.focus(index)
+	if _inspector_panel.mode != PanelMode.PINNED:
+		_set_panel_mode(_inspector_panel, PanelMode.PINNED, false)
+	_select_inspector_tab(InspectorTab.INFO)
+	_show_detail_info(index)
+
+
 func _scene_item_selected(kind: String, data: Variant) -> void:
+	if kind == "detail_add" and not _loading and stage.model:
+		_detail_points.start()
+		return
+	if kind == "detail_point":
+		_focus_detail_point(int(data))
+		return
 	if _info_panel.visible:
 		_refresh_object_info()
 		return
@@ -1246,6 +1293,7 @@ func _begin_loading(details: String, tooltip := "", title := "Načítám…") ->
 	if _loading or _quit_after_load or stage.capture_in_progress:
 		return false
 	_dismiss_panel_menu(false)
+	_detail_points.cancel()
 	_loading = true
 	_loading_title.text = title
 	_loading_name.text = details
@@ -1614,6 +1662,17 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	var head := _section(_head_page, "Hlava", false, true, "head")
 	var head_hint := _label(head, "Připravujeme nástroje pro vlasy, obočí, řasy, vousy a mimiku.", 14, MUTED)
 	head_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_head_filter = OptionButton.new()
+	for label in ["Celý model", "Pouze oči", "Pouze ústa", "Pouze zuby"]:
+		_head_filter.add_item(tr(label))
+	_head_filter.item_selected.connect(_filter_head_parts)
+	_head_filter.disabled = true
+	head.add_child(_head_filter)
+	_head_xray = CheckButton.new()
+	_head_xray.text = "Rentgen kostry"
+	_head_xray.disabled = true
+	_head_xray.toggled.connect(func(enabled: bool): _options.skeleton.button_pressed = enabled)
+	head.add_child(_head_xray)
 	_head_page.hide()
 	_rig_page = VBoxContainer.new()
 	_rig_page.add_theme_constant_override("separation", 8)
@@ -1742,6 +1801,7 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	_wire_in_view = _toggle(aids, "", "Wireframe", false,
 		func(value: bool): _choose_display(Stage.WIREFRAME_MODE if value else 0))
 	_toggle(aids, "skeleton", "Kostra", false, stage.skeleton_visible)
+	_options.skeleton.toggled.connect(func(enabled: bool): _head_xray.set_pressed_no_signal(enabled))
 	var grid_toggle := _toggle(aids, "grid", "Mřížka", true, stage.grid_visible)
 	stage.grid_visible(true)
 	var floor_row := HBoxContainer.new()
@@ -1914,6 +1974,42 @@ func _select_inspector_tab(index: int) -> void:
 		_refresh_object_info()
 
 
+func _filter_head_parts(index: int) -> void:
+	if not stage.model:
+		return
+	if index == 0:
+		stage.filter_head_surfaces({})
+		return
+	var included := {}
+	for instance: MeshInstance3D in stage.model.meshes:
+		var selected: Array[int] = []
+		var whole := _head_part_matches(str(instance.name), index)
+		for surface in instance.mesh.get_surface_count():
+			if whole or _head_part_matches(stage.model.surface_material_name(instance, surface), index):
+				selected.append(surface)
+		if not selected.is_empty():
+			included[instance] = selected
+	if included.is_empty():
+		_head_filter.select(0)
+		stage.filter_head_surfaces({})
+		_feedback("Tuto část nelze v modelu oddělit podle názvů sítí a materiálů.", true)
+		return
+	stage.filter_head_surfaces(included)
+
+
+static func _head_part_matches(label: String, kind: int) -> bool:
+	var name := label.to_lower().replace("č", "c").replace("ú", "u").replace("á", "a")
+	match kind:
+		1:
+			return not ("eyelash" in name or "eyebrow" in name or "eyelid" in name) \
+				and ("eye" in name or "oko" in name or "oci" in name or "iris" in name or "duhovk" in name)
+		2:
+			return "mouth" in name or "lip" in name or "usta" in name or "rty" in name or "tongue" in name
+		3:
+			return "teeth" in name or "tooth" in name or "dental" in name or "zub" in name
+	return false
+
+
 func _show_ai_tab() -> void:
 	if _inspector_panel.mode != PanelMode.PINNED:
 		_set_panel_mode(_inspector_panel, PanelMode.PINNED, false)
@@ -1924,9 +2020,21 @@ func _refresh_object_info() -> void:
 	if not _info_panel.visible:
 		return
 	var data := _outline.selection()
+	if data.get("kind") == "detail_point":
+		_show_detail_info(int(data.data))
+		return
 	_info_text.text = _info_report.report(self, data.get("kind", "model"), data.get("data"))
 	for button in _info_export_buttons:
 		button.disabled = stage.model == null
+
+
+func _show_detail_info(index: int) -> void:
+	if index < 0 or index >= _detail_points.marks.size():
+		return
+	var mark := _detail_points.marks[index]
+	_info_text.text = mark.name + ("\n\n" + mark.note if not mark.note.is_empty() else "")
+	for button in _info_export_buttons:
+		button.disabled = true
 
 
 func _show_info_export(extension: String) -> void:
@@ -2083,7 +2191,7 @@ func _refresh_parts() -> void:
 			slots.append({"label": name, "node": path, "instance": instance, "surface": surface})
 		row.collapsed = true
 	_editor_materials.set_slots(slots)
-	_outline.rebuild(stage, _path, slots)
+	_outline.rebuild(stage, _path, slots, _detail_points.marks)
 	_refresh_object_info()
 	_refresh_part_actions()
 
@@ -2563,7 +2671,12 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 			details.append(importer.blender_log.right(2500).strip_edges())
 		_feedback(error, true, details)
 		return false
+	if path != _path and not keep_lod_family:
+		_detail_points.replace([])
 	_path = path
+	_head_filter.select(0)
+	_head_filter.disabled = false
+	_head_xray.disabled = stage._skeletons.is_empty()
 	_texture_directory = texture_directory
 	_textures_button.disabled = not path.get_extension().to_lower() in ["glb", "gltf"]
 	_view_path = ""
@@ -2656,7 +2769,7 @@ func _reload_model(selected_texture_directory: Variant = null) -> void:
 	_restore_part_selection(selection, isolation)
 	stage.restore_hidden_parts(hidden)
 	_editor_materials.restore(previews, _path)
-	_outline.rebuild(stage, _path, _editor_materials.targets)
+	_outline.rebuild(stage, _path, _editor_materials.targets, _detail_points.marks)
 	_refresh_object_info()
 	if _restore_clip(clip, seconds):
 		_restore_cut([cut.x, cut.y])
@@ -2807,6 +2920,7 @@ func _save_view_to(path: String) -> void:
 		"isolation": stage.isolation_state(),
 		"hidden_parts": stage.hidden_parts_state(),
 		"material_previews": _editor_materials.snapshot(path),
+		"detail_points": _detail_points.marks.duplicate(true),
 		"camera": stage.camera_state(),
 		"model_transform": stage.model_transform_state(),
 		"clip": str(stage.current_clip),
@@ -2833,7 +2947,8 @@ func _open_view(path: String) -> bool:
 		return false
 	stage.restore_hidden_parts(state.get("hidden_parts", []))
 	_editor_materials.restore(state.get("material_previews", []), path)
-	_outline.rebuild(stage, _path, _editor_materials.targets)
+	_detail_points.replace(state.get("detail_points", []))
+	_outline.rebuild(stage, _path, _editor_materials.targets, _detail_points.marks)
 	_refresh_object_info()
 	_view_path = path
 	var options: Variant = state.get("options", {})
@@ -3241,6 +3356,8 @@ func _change_locale(index: int) -> void:
 	_refresh_cut()
 	_inspector_tabs[InspectorTab.HEAD].tooltip_text = tr("Hlava")
 	_inspector_tabs[InspectorTab.HEAD].accessibility_name = tr("Hlava")
+	for item in _head_filter.item_count:
+		_head_filter.set_item_text(item, tr(["Celý model", "Pouze oči", "Pouze ústa", "Pouze zuby"][item]))
 	_inspector_tabs[InspectorTab.RIG].tooltip_text = tr("Kostra a animace…")
 	_inspector_tabs[InspectorTab.RIG].accessibility_name = tr("Kostra a animace…")
 	_inspector_tabs[InspectorTab.AI].tooltip_text = tr("Návrhy pohybu pomocí AI")
@@ -3287,6 +3404,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
 	if key == KEY_ESCAPE and _active_blend:
 		_cancel_blend()
+	elif key == KEY_ESCAPE and _detail_points.cancel():
+		_set_status("Označování zrušeno.", false)
 	elif key == KEY_ESCAPE and _panel_menu_owner != null:
 		_dismiss_panel_menu()
 	elif key == KEY_F11 or (key == KEY_ESCAPE and get_window().mode == Window.MODE_FULLSCREEN):

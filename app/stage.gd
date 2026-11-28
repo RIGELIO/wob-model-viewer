@@ -129,6 +129,7 @@ var _quads_prepared := false
 var _display_mode := 0
 var _isolated: MeshInstance3D
 var _isolated_surface := -1
+var _head_filter: Dictionary
 var _inspection_nodes: Dictionary[MeshInstance3D, Array]
 var _attribute_meshes: Dictionary[MeshInstance3D, ArrayMesh]
 var _attribute_input := "#"
@@ -277,6 +278,7 @@ func _install_model(pending: Materials) -> void:
 	_attribute_input = "#"
 	_isolated = null
 	_isolated_surface = -1
+	_head_filter.clear()
 	_quad_statistics = Vector2i.ZERO
 	_quads_prepared = false
 	_skeletons.clear()
@@ -1122,8 +1124,13 @@ func isolate(instance: MeshInstance3D, surface := -1) -> void:
 
 func refresh_surface_preview(instance: MeshInstance3D, surface: int) -> void:
 	# An isolated surface renders through a separate mesh with its own material binding.
-	if instance == _isolated and surface == _isolated_surface:
+	if (instance == _isolated and surface == _isolated_surface) or _head_filter.has(instance):
 		_apply_model_display()
+
+
+func filter_head_surfaces(surfaces: Dictionary) -> void:
+	_head_filter = surfaces
+	_apply_model_display()
 
 
 func is_part_visible(instance: MeshInstance3D) -> bool:
@@ -1200,6 +1207,13 @@ func _apply_model_display() -> void:
 	for instance in model.meshes:
 		var visible_part := not _hidden_parts.has(instance) and (not _isolated or instance == _isolated)
 		var surface := _isolated_surface if instance == _isolated else -1
+		if not _head_filter.is_empty():
+			var selected: Array = _head_filter.get(instance, [])
+			surface = -1
+			visible_part = selected.size() == instance.mesh.get_surface_count()
+			if not visible_part:
+				for selected_surface: int in selected:
+					_make_inspection_view(instance, selected_surface, attributes, points, quads)
 		var original_layers := _mesh_layers[instance]
 		instance.layers = original_layers if visible_part and surface == -1 and not attributes else 0
 		var wire_view := _wireframe_instances.get(instance) as MeshInstance3D

@@ -7,13 +7,14 @@ signal visibility_changed_for_mesh(mesh: MeshInstance3D, visible_mesh: bool)
 
 signal context_action(action: int, kind: String, data: Variant)
 
-enum Action { INFO, EDIT, FRAME, VISIBILITY, ISOLATE, SHOW_ALL, LOCK, PLAY }
+enum Action { INFO, EDIT, FRAME, VISIBILITY, ISOLATE, SHOW_ALL, LOCK, PLAY, ADD_POINT, EDIT_POINT, REMOVE_POINT, FOCUS_POINT }
 
 var tree: Tree
 var _stage: Control
 var _surfaces: Array[Dictionary]
 var _menu: PopupMenu
 var _context_item: TreeItem
+var _point_group: TreeItem
 
 
 func _ready() -> void:
@@ -66,9 +67,10 @@ func _ready() -> void:
 	add_child(_menu)
 
 
-func rebuild(stage: Control, path: String, surfaces: Array[Dictionary]) -> void:
+func rebuild(stage: Control, path: String, surfaces: Array[Dictionary], marks: Array[Dictionary] = []) -> void:
 	_menu.hide()
 	_context_item = null
+	_point_group = null
 	_stage = stage
 	_surfaces = surfaces
 	tree.clear()
@@ -99,15 +101,32 @@ func rebuild(stage: Control, path: String, surfaces: Array[Dictionary]) -> void:
 	animations.collapsed = true
 	for index in stage.clips.size():
 		_item(animations, str(stage.clips[index].name), "clip", index)
+	_point_group = _item(root, tr("Body"), "detail_points")
+	set_detail_points(marks)
 	root.select(0)
 	refresh_part_states()
+
+
+func set_detail_points(marks: Array[Dictionary]) -> void:
+	if not is_instance_valid(_point_group):
+		return
+	_menu.hide()
+	_context_item = null
+	for child: TreeItem in _point_group.get_children():
+		child.free()
+	_item(_point_group, tr("Přidat vlastní bod…"), "detail_add")
+	for index in marks.size():
+		var mark := marks[index]
+		var row := _item(_point_group, mark.name, "detail_point", index)
+		row.set_tooltip_text(0, mark.name if mark.note.is_empty() else mark.note)
 
 
 func _item(parent: TreeItem, title: String, kind: String, data: Variant = null) -> TreeItem:
 	var row := tree.create_item(parent)
 	row.set_text(0, title)
 	var glyph: String = {"mesh_group": "mesh", "mesh": "mesh", "materials": "layers", "material": "layers",
-		"skeleton": "bone", "animations": "clip", "clip": "clip"}.get(kind, "")
+		"skeleton": "bone", "animations": "clip", "clip": "clip", "detail_points": "landmark",
+		"detail_point": "landmark", "detail_add": "add"}.get(kind, "")
 	if not glyph.is_empty():
 		row.set_icon(0, UiGlyphs.texture(glyph, Color("#c4b4a2"), 19))
 	row.set_metadata(0, {"kind": kind, "data": data})
@@ -145,9 +164,11 @@ func _tree_input(event: InputEvent) -> void:
 	var kind: String = context.kind
 	var data: Variant = context.get("data")
 	var mesh := _mesh_for(kind, data)
-	_menu.add_item(tr("Informace"), Action.INFO)
+	if kind not in ["detail_points", "detail_point", "detail_add"]:
+		_menu.add_item(tr("Informace"), Action.INFO)
 	match kind:
 		"model":
+			_menu.add_item(tr("Přidat vlastní bod…"), Action.ADD_POINT)
 			_menu.add_item(tr("Upravit transformaci"), Action.EDIT)
 			_menu.set_item_disabled(_menu.get_item_index(Action.EDIT), _stage.model_transform_locked)
 			_menu.add_item(tr("Zarámovat"), Action.FRAME)
@@ -175,6 +196,12 @@ func _tree_input(event: InputEvent) -> void:
 			_menu.set_item_disabled(_menu.get_item_index(Action.EDIT), _stage.clips.is_empty())
 			if kind == "clip":
 				_menu.add_item(tr("Přehrát klip"), Action.PLAY)
+		"detail_points", "detail_add":
+			_menu.add_item(tr("Přidat vlastní bod…"), Action.ADD_POINT)
+		"detail_point":
+			_menu.add_item(tr("Zobrazit detail"), Action.FOCUS_POINT)
+			_menu.add_item(tr("Upravit bod"), Action.EDIT_POINT)
+			_menu.add_item(tr("Odstranit bod"), Action.REMOVE_POINT)
 	if not _stage.isolation_state().is_empty():
 		_menu.add_separator()
 		_menu.add_item(tr("Zrušit izolaci"), Action.SHOW_ALL)
@@ -188,7 +215,7 @@ func _choose_action(action: int) -> void:
 	if not is_instance_valid(_context_item):
 		return
 	var context: Dictionary = _context_item.get_metadata(0)
-	if action in [Action.INFO, Action.EDIT, Action.PLAY] and _context_item.is_selectable(0):
+	if action in [Action.INFO, Action.EDIT, Action.PLAY, Action.FOCUS_POINT] and _context_item.is_selectable(0):
 		_context_item.select(0)
 	context_action.emit(action, context.kind, context.get("data"))
 
