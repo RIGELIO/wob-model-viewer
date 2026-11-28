@@ -146,3 +146,32 @@ Tři vestavěná panoramata fungují offline. Licenční informace Godotu jsou s
 ## Licence
 
 © 2026 RIGELIO Studio. Licence MIT umožňuje používání, úpravy a šíření se zachováním copyrightu a licenčního textu. Podrobnosti jsou v souborech [LICENSE](LICENSE) a [RESOURCE-LICENSES.md](RESOURCE-LICENSES.md). Verzi, copyright a licenci najdeš v aplikaci přes **Nápověda → O programu**.
+
+### Produkční hlava a zapečený náhled
+
+Otevři produkční LOD0 s původní adresářovou strukturou atlasů a materiálů. V záložce **Hlava** zvol barvu vlasů. **Materiály a diagnostika** vypisují dostupné shadery a chybějící vstupy. Pro porovnání s hrou použij stejné HDRI, intenzity a barvy světel, expozici a pohled kamery.
+
+Předbarvený soubor `*_prohlizec.glb` nebo `*_prohlizec.gltf` používá vložené či externí PBR textury. U glTF nech soubor `.bin` a složku `textures` na původních relativních cestách. V záložce **Hlava** můžeš přepínat **Portrétní světlo**. Relace `.wobview` uloží volbu i nastavené hodnoty světel.
+
+### Srovnání s herní ukázkou Hlava č. 2
+
+1. Otevři `hotove/stredni_uces_v13/hlava2_stredni_guide_lod0.glb` z produkční sady. Nech ve společném kořeni složky `textury_4k`, `shadery` a `rozpracovane/podklad_hlavy`. Viewer v této sadě hledá konkrétní dvojici `vlasy_mikro_4k.gdshader` a `vousy_strniste_shell.gdshader` z herní ukázky. Chybějící materiály a textury uvidíš v **Materiály a diagnostika**.
+2. V záložce **Hlava** zvol **Náhled jako ve hře**. Použije se kaštanová 1419, kamera ukázky, obloha a nasvícení ateliéru v AgX. V záložce **Osvětlení** najdeš také **Hlava · venkovní 1419**. K porovnání použij stejný LOD, stejný rám záběru a stejnou barvu vlasů. Vítr se mění v čase.
+3. **Ručně · bez předvolby** nechá hodnoty světel k doladění. **Intenzita klíčového světla** mění sílu zdroje. **Přímé odlesky** mění odlesky světel, **Odrazy HDRI** vypínají odrazy prostředí a **HDRI** ovládá okolní výplň. Jasný kruh v oku může pocházet z panoramatu nebo z textury modelu.
+4. Pro původní render otevři `hlava2_stredni_uces_v13_top.blend` tlačítkem **Otevřít originál v Blenderu**. V Blenderu 4.5 LTS přepni **Z → Rendered** nebo stiskni **F12**. Převod .blend při běžném otevření ve Vieweru zobrazí náhled použitelný pro kontrolu geometrie a animací.
+
+### Test pohybu postavy
+
+Po otevření modelu zapni **Animace → Test pohybu**. WASD posouvá postavu podle kamery, Shift přepne na běh, mezerník spustí skok. Krátké C střídá postoj a přikrčení, podržení C zapíná nebo vypíná leh. E nebo Ctrl + levý klik ve 3D pohledu přehraje klip útoku. Esc ukončí test a obnoví pohled, polohu a přehrávání.
+
+| Akce | Příklady názvů klipu |
+| --- | --- |
+| Klid | `01_Klid`, `Idle` |
+| Chůze | `02_Chůze`, `Walk_Cycle` |
+| Běh | `03_Beh`, `Run`, `Sprint` |
+| Skok | `Skok`, `Jump` |
+| Přikrčení a chůze v podřepu | `Přikrčení`, `Crouch`, `CrouchWalk` |
+| Leh a plazení | `Leh`, `Prone`, `Plazeni`, `Crawl` |
+| Útok | `Utok`, `Uder`, `Attack` |
+
+Přiřazení lze změnit v **Animace → Přiřazení klipů testu pohybu**. Ve stromu **Scéna → Klipy animace** klikni pravým tlačítkem na klip, zvol **Přiřadit pro test pohybu…** a vyber akci v nabídce nahoře. Volba **Automaticky** obnoví odhad podle názvu a **Bez klipu** přiřazení vypne. Nastavení uložíš jako `.wobview`. Test používá jednoduchý pohyb po rovině a stávající klipy modelu.

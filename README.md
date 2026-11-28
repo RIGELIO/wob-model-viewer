@@ -6,14 +6,15 @@ WoB Model Viewer is an offline desktop viewer for GLB, glTF, FBX, OBJ, STL and 3
 
 ![Studio Courier and the six icon tabs](screenshots/viewer-159-inspector.png)
 
-## New in 1.5.9
+## New in 1.5.10
 
-- Model imports show the current operation and elapsed time. OBJ and STL display a percentage while geometry can be counted. Other phases use a moving bar. Blender keeps its live conversion messages and cancel action.
-- Add a point or drag an area in the Scene tree, give it a name, and leave a comment. Select it to return to the saved view and animation frame. Save the session as `.wobview` to keep your marks.
-- The right panel uses six icon tabs with localized tooltips. Head can isolate named eyes, mouth and teeth surfaces and show existing bones through the mesh.
-- The Rig tab groups templates, joints, weights and clips. New rigged GLB exports identify the Viewer and RIGELIO Studio in the export metadata.
+- **Movement test** uses WASD, Shift, Space, and C. Assign clips from the Animation menu or right-click a clip in the scene tree.
+- **Preview as in game** uses the Head 2 scene's shader pair and lighting. The Lighting tab adds manual mode, reflection controls and presets.
+- The Head tab offers [Portrait Lighting](docs/tutorial.en.md) for the baked Guide Clump preview.
+- The viewer recognizes both the self-contained GLB and the glTF with companion textures. Hair cards retain their alpha cutoffs, and the stubble retains smooth blending.
+- The production LOD still uses the original shaders and data atlases. Use the Head tab to switch between the available hair colors and open the baked preview.
 
-[Release notes and screenshots](docs/releases/1.5.9.md)
+[Release notes](docs/releases/1.5.10.md) · [Previous screenshots](docs/releases/1.5.9.md)
 
 ## Day and night
 
@@ -23,7 +24,7 @@ WoB Model Viewer is an offline desktop viewer for GLB, glTF, FBX, OBJ, STL and 3
 
 ## Download and run
 
-Get the [latest release](https://github.com/RIGELIO/wob-model-viewer/releases/latest) for x86-64. On Windows, run the setup EXE to install for your user. On Debian and Ubuntu, open the `.deb` in your package manager or run `sudo apt install ./wob-model-viewer_1.5.9_amd64.deb`. Choose the portable ZIP matching your operating system. Extract it and run **WoB Model Viewer.exe** on Windows or **wob-model-viewer** on Linux. Use `chmod +x wob-model-viewer wob-gif` if your Linux extractor removed executable permissions. The runtime is bundled. Use an up-to-date graphics driver.
+Get the [latest release](https://github.com/RIGELIO/wob-model-viewer/releases/latest) for x86-64. On Windows, run the setup EXE to install for your user. On Debian and Ubuntu, open the `.deb` in your package manager or run `sudo apt install ./wob-model-viewer_1.5.10_amd64.deb`. Choose the portable ZIP matching your operating system. Extract it and run **WoB Model Viewer.exe** on Windows or **wob-model-viewer** on Linux. Use `chmod +x wob-model-viewer wob-gif` if your Linux extractor removed executable permissions. The runtime is bundled. Use an up-to-date graphics driver.
 
 Windows Setup and the Linux DEB register **.glb**, **.gltf**, **.fbx**, **.obj**, **.stl**, **.3mf** and **.wobview** automatically. For double-click opening, choose **WoB Model Viewer** in the system’s default app settings or **Open With**. Windows Setup sets the initial handler for unregistered `.wobview` files and offers a link to **Default apps** on its final page. For the portable editions, run **Register-FileTypes.cmd** on Windows or `sh register-file-types.sh` on Linux. The Linux helper uses `shared-mime-info` and `desktop-file-utils`. Repeat portable registration when you move the executable.
 
