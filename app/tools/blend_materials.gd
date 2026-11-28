@@ -4,25 +4,38 @@ extends "res://materials.gd"
 const BRIDGE_PATH := "res://tools/blend_bridge.py"
 const MAX_CONVERSION_MSEC := 20 * 60 * 1000
 const MAX_LOG_CHARS := 10000
+const EXPORT_STARTED := "WOB_BLEND_PREVIEW_EXPORT"
+const INFO_SEPARATOR := " | INFO: "
+enum Phase { OPEN_BLEND, EXPORT_GLB, OPEN_GLB }
 
 var blender_path := ""
 var file_bytes := 0
 var blender_log := ""
-var _cancel_guard := Mutex.new()
+var _state_guard := Mutex.new()
 var _cancel_requested := false
+var _phase := Phase.OPEN_BLEND
+var _detail := ""
+var _stdout_tail := ""
 
 
 func cancel_conversion() -> void:
-	_cancel_guard.lock()
+	_state_guard.lock()
 	_cancel_requested = true
-	_cancel_guard.unlock()
+	_state_guard.unlock()
 
 
 func conversion_cancelled() -> bool:
-	_cancel_guard.lock()
+	_state_guard.lock()
 	var cancelled := _cancel_requested
-	_cancel_guard.unlock()
+	_state_guard.unlock()
 	return cancelled
+
+
+func conversion_progress() -> Dictionary:
+	_state_guard.lock()
+	var progress := {"phase": _phase, "detail": _detail, "cancelled": _cancel_requested}
+	_state_guard.unlock()
+	return progress
 
 
 static func find_blender(setting: String) -> String:
@@ -74,6 +87,7 @@ func prepare_model(path: String, manifest: RefCounted = null) -> String:
 	var ready := temp.path_join("preview.ready")
 	var error_message := _convert_to_glb(path, script_path, output, ready)
 	if error_message.is_empty() and not conversion_cancelled():
+		_set_progress(Phase.OPEN_GLB, "")
 		load_timings["blender"] = Time.get_ticks_msec() - started
 		error_message = super.prepare_model(output, manifest)
 		if error_message.is_empty():
@@ -107,26 +121,49 @@ func _convert_to_glb(source_path: String, script_path: String, output: String, r
 		if conversion_cancelled():
 			OS.kill(pid)
 			return tr("Převod Blenderu zrušen.")
-		_capture_log(stdout)
+		_capture_log(stdout, true)
 		_capture_log(stderr)
 		if Time.get_ticks_msec() >= deadline:
 			OS.kill(pid)
 			return tr("Převod v Blenderu překročil časový limit 20 minut.")
 		OS.delay_msec(40)
-	_capture_log(stdout)
+	_capture_log(stdout, true)
 	_capture_log(stderr)
 	if not FileAccess.file_exists(ready) or not FileAccess.file_exists(output):
 		return tr("Blender nedokončil převod scény do GLB.")
 	return ""
 
 
-func _capture_log(pipe: FileAccess) -> void:
+func _capture_log(pipe: FileAccess, track_progress := false) -> void:
 	if not pipe:
 		return
 	var chunk := pipe.get_buffer(8192)
 	if not chunk.is_empty():
 		# Blender's console may use a platform code page on Windows.
-		blender_log = (blender_log + chunk.get_string_from_ascii()).right(MAX_LOG_CHARS)
+		var contents := chunk.get_string_from_ascii()
+		blender_log = (blender_log + contents).right(MAX_LOG_CHARS)
+		if track_progress:
+			_read_progress(contents)
+
+
+func _read_progress(contents: String) -> void:
+	var lines := (_stdout_tail + contents).split("\n")
+	_stdout_tail = lines[lines.size() - 1].right(MAX_LOG_CHARS)
+	for index in lines.size() - 1:
+		var line := lines[index].strip_edges()
+		if line == EXPORT_STARTED:
+			_set_progress(Phase.EXPORT_GLB, "")
+		elif _phase == Phase.EXPORT_GLB:
+			var info := line.find(INFO_SEPARATOR)
+			if info >= 0:
+				_set_progress(Phase.EXPORT_GLB, line.substr(info + INFO_SEPARATOR.length()).left(220))
+
+
+func _set_progress(phase: Phase, detail: String) -> void:
+	_state_guard.lock()
+	_phase = phase
+	_detail = detail
+	_state_guard.unlock()
 
 
 func _add_blender_warnings() -> void:

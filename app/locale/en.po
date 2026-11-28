@@ -1222,5 +1222,23 @@ msgstr "Blender · %s"
 msgid "Zrušit převod"
 msgstr "Cancel conversion"
 
+msgid "Blender otevírá .blend"
+msgstr "Blender is opening the .blend file"
+
+msgid "Blender vytváří dočasný GLB"
+msgstr "Blender is writing a temporary GLB"
+
+msgid "Viewer načítá náhled GLB"
+msgstr "Viewer is loading the GLB preview"
+
+msgid "Krok %d ze 3 · %s · %s"
+msgstr "Step %d of 3 · %s · %s"
+
+msgid "Zastavuji převod…"
+msgstr "Stopping conversion…"
+
+msgid "Zdrojová scéna → dočasný náhled GLB"
+msgstr "Source scene → temporary GLB preview"
+
 msgid "Převod Blenderu zrušen."
 msgstr "Blender conversion cancelled."

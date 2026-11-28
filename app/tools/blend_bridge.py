@@ -21,6 +21,7 @@ def export(source: Path, destination: Path) -> None:
         "export_force_sampling": True,
         "use_active_scene": True,
     }
+    print("WOB_BLEND_PREVIEW_EXPORT", flush=True)
     result = bpy.ops.export_scene.gltf(**{name: value for name, value in options.items() if name in available})
     if "FINISHED" not in result or not destination.is_file():
         raise RuntimeError("Blender did not produce a GLB preview.")

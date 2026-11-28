@@ -370,6 +370,10 @@ var _windowed_mode := Window.MODE_WINDOWED
 var _loading_mask: ColorRect
 var _loading_title: Label
 var _loading_name: Label
+var _blend_step: Label
+var _blend_log: Label
+var _blend_started := 0
+var _blend_refresh_at := 0
 var _workers: Array[Thread]
 var _loading := false
 var _texture_cache := Stage.Materials.TextureCache.new()
@@ -1212,6 +1216,14 @@ func _make_loading_mask() -> void:
 	_loading_name = _label(text, "", 13, MUTED)
 	_loading_name.custom_minimum_size.x = 215
 	_loading_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_blend_step = _label(text, "", 13, WHITE)
+	_blend_step.custom_minimum_size.x = 335
+	_blend_step.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_blend_log = _label(text, "", 12, MUTED)
+	_blend_log.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_blend_log.mouse_filter = Control.MOUSE_FILTER_PASS
+	_blend_step.hide()
+	_blend_log.hide()
 	_blender_cancel = _button(text, "Zrušit převod", _cancel_blend)
 	_blender_cancel.hide()
 	_loading_mask.hide()
@@ -1245,6 +1257,8 @@ func _paint_loading() -> void:
 
 
 func _finish_loading() -> void:
+	_blend_step.hide()
+	_blend_log.hide()
 	_blender_cancel.hide()
 	_loading_mask.hide()
 	_loading = false
@@ -1270,6 +1284,26 @@ func _cancel_blend() -> void:
 		_active_blend.cancel_conversion()
 		if is_instance_valid(_blender_cancel):
 			_blender_cancel.disabled = true
+
+
+func _refresh_blend_progress() -> void:
+	var now := Time.get_ticks_msec()
+	if now < _blend_refresh_at:
+		return
+	_blend_refresh_at = now + 250
+	var progress := _active_blend.conversion_progress()
+	var elapsed := int((now - _blend_started) / 1000.0)
+	var clock := "%02d:%02d" % [int(elapsed / 60.0), elapsed % 60]
+	var steps := [tr("Blender otevírá .blend"), tr("Blender vytváří dočasný GLB"), tr("Viewer načítá náhled GLB")]
+	var step: int = progress.phase
+	_blend_step.text = tr("Krok %d ze 3 · %s · %s") % [step + 1, steps[step], clock]
+	var detail: String = progress.detail
+	if progress.cancelled:
+		detail = tr("Zastavuji převod…")
+	elif detail.is_empty():
+		detail = tr("Zdrojová scéna → dočasný náhled GLB")
+	_blend_log.text = detail
+	_blend_log.tooltip_text = detail
 
 
 func _exit_tree() -> void:
@@ -2447,16 +2481,26 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 	var label := "Převádím scénu v Blenderu…" if importer is BlendMaterials else "Načítám…"
 	if not _begin_loading(path.get_file(), path, label):
 		return false
+	var load_started := Time.get_ticks_msec()
 	if importer is BlendMaterials:
 		_active_blend = importer
+		_blend_started = load_started
+		_blend_refresh_at = 0
+		_refresh_blend_progress()
+		_blend_step.show()
+		_blend_log.show()
 		_blender_cancel.disabled = false
 		_blender_cancel.show()
-	var load_started := Time.get_ticks_msec()
 	importer.texture_directory = texture_directory
 	importer.texture_cache = _texture_cache
 	var loaded: Variant = await _run_worker(_prepare_model.bind(importer, path, manifest, not keep_lod_family))
 	var prepare_ms := Time.get_ticks_msec() - load_started
 	if importer is BlendMaterials:
+		if loaded is Dictionary and loaded.error.is_empty() and not importer.conversion_cancelled() \
+				and DisplayServer.get_name() != "headless":
+			_blend_refresh_at = 0
+			_refresh_blend_progress()
+			await _paint_loading()
 		_active_blend = null
 		if importer.conversion_cancelled():
 			_finish_loading()
@@ -2994,6 +3038,8 @@ func _set_animation_speed(value: Variant) -> void:
 func _process(_delta: float) -> void:
 	if not stage:
 		return
+	if _active_blend:
+		_refresh_blend_progress()
 	if _sky_picker.selected == Stage.CYCLE_SKY_MODE:
 		_refresh_cycle_clock()
 	if not stage.animation_player:
