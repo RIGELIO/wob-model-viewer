@@ -301,7 +301,11 @@ func finish_model() -> String:
 	if root == null:
 		return tr("Z GLB se nepodařilo vytvořit scénu.")
 	_bind_scene(root)
-	select_guide_hair_preset(guide_hair_preset)
+	if _guide_hair_materials.is_empty():
+		guide_hair_palette.clear()
+		guide_hair_preset = ""
+	else:
+		select_guide_hair_preset(guide_hair_preset)
 	_images.clear()
 	if _game:
 		for issue in _game.notes:

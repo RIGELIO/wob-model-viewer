@@ -2691,7 +2691,7 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 	if not _begin_loading(path.get_file(), path, label):
 		return false
 	var previous_hair_preset: Variant = null
-	if stage.model and (keep_lod_family or path == _path):
+	if stage.model and not stage.model.guide_hair_palette.is_empty() and (keep_lod_family or path == _path):
 		previous_hair_preset = stage.model.guide_hair_preset
 	var load_started := Time.get_ticks_msec()
 	_loading_started = load_started
@@ -2994,7 +2994,6 @@ func _save_view_to(path: String) -> void:
 		"hidden_parts": stage.hidden_parts_state(),
 		"material_previews": _editor_materials.snapshot(path),
 		"detail_points": _detail_points.marks.duplicate(true),
-		"guide_hair_preset": stage.model.guide_hair_preset,
 		"camera": stage.camera_state(),
 		"model_transform": stage.model_transform_state(),
 		"clip": str(stage.current_clip),
@@ -3002,6 +3001,8 @@ func _save_view_to(path: String) -> void:
 		"animation_cut": [stage.preview_range.x, stage.preview_range.y],
 		"animation_speed": _speed.value,
 	}
+	if not stage.model.guide_hair_palette.is_empty():
+		state["guide_hair_preset"] = stage.model.guide_hair_preset
 	var status := ViewFile.write(path, state)
 	if status == OK:
 		_view_path = path
