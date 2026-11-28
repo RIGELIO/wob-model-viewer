@@ -6,15 +6,20 @@ const GameMaterials = preload("res://game_materials.gd")
 const TextureSearch = preload("res://texture_search.gd")
 const GUIDE_HAIR_PALETTE := "barvy_vlasu.json"
 const DEFAULT_GUIDE_HAIR_PRESET := "stredni_hneda_orisek"
-const GUIDE_GAME_COLOR := Color(0.18, 0.11, 0.065)
-const GUIDE_GAME_HIGHLIGHT := Color(0.38, 0.24, 0.13)
-const GUIDE_GAME_BACKLIGHT := Color(0.36, 0.21, 0.11)
+const GUIDE_GAME_COLOR := Color(0.14, 0.105, 0.075)
+const GUIDE_GAME_HIGHLIGHT := Color(0.28, 0.215, 0.155)
+const GUIDE_GAME_BACKLIGHT := Color(0.14, 0.095, 0.055)
 const GUIDE_GAME_CARDS := {
-	"hair": [0.28, 1.32, 0.46, 0.0035],
-	"beard": [0.26, 1.15, 0.52, 0.0035 * 0.45],
-	"brow": [0.24, 0.95, 0.50, 0.0],
-	"lash": [0.22, 0.58, 0.48, 0.0],
+	"hair": {"alfa_prah": 0.30, "drsnost": 0.54, "normala_sila": 0.65, "odlesk": 0.16,
+		"anizotropie": 0.38, "sila_pohybu": 1.0, "vitr_sila": 0.21},
+	"beard": {"alfa_prah": 0.36, "drsnost": 0.58, "normala_sila": 0.65, "odlesk": 0.12,
+		"anizotropie": 0.20, "sila_pohybu": 0.35, "vitr_sila": 0.105},
+	"brow": {"alfa_prah": 0.44, "alfa_min": 0.14, "drsnost": 0.64, "normala_sila": 0.65,
+		"odlesk": 0.08, "anizotropie": 0.12, "pouzij_strand_fade": 0.0, "sila_pohybu": 0.0},
+	"lash": {"alfa_prah": 0.32, "drsnost": 0.72, "normala_sila": 0.0,
+		"odlesk": 0.06, "anizotropie": 0.0, "pouzij_strand_fade": 0.0, "sila_pohybu": 0.0},
 }
+const GUIDE_GAME_SHELL_CUTS := [Vector2(0.0, 0.62), Vector2(0.28, 0.84), Vector2(0.54, 1.08)]
 const BAKED_GUIDE_SLOTS := ["mat_vlasy_pbr", "mat_vousy_pbr", "mat_strniste_pbr"]
 const VEHICLE_DIR := "res://production/vehicles/"
 const SHADER_DIR := "res://production/shaders/"
@@ -448,13 +453,14 @@ func _read_companion_shader(relative: String) -> String:
 
 func _prepare_catalog_companions() -> void:
 	if _guide_catalog:
-		var hair := _read_companion_shader("shadery/vlasy_mikro_4k.gdshader")
-		var shell := _read_companion_shader("shadery/vousy_strniste_shell.gdshader")
-		guide_game_materials = hair.contains("uniform float jas_nasobic") \
-			and hair.contains("uniform vec4 barva_odlesk") and shell.contains("uniform float kryti_sila")
-		if guide_game_materials:
-			_companion_hair_shader_code = hair
-			_companion_shell_shader_code = shell
+		for folder: String in ["shadery", "shadery_godot4"]:
+			var hair := _read_companion_shader(folder.path_join("vlasy_mikro_4k.gdshader"))
+			var shell := _read_companion_shader(folder.path_join("vousy_strniste_shell.gdshader"))
+			if hair.contains("uniform float pouzij_strand_fade") and shell.contains("uniform float rez_max"):
+				guide_game_materials = true
+				_companion_hair_shader_code = hair
+				_companion_shell_shader_code = shell
+				break
 	if not guide_game_materials:
 		_companion_hair_shader_code = _read_companion_shader("shadery_godot4/vlasy_mikro_4k.gdshader")
 	if _guide_catalog:
@@ -485,9 +491,12 @@ func _prepare_catalog_companions() -> void:
 	if _guide_catalog and materials[0] is StandardMaterial3D:
 		var skin := materials[0].duplicate() as StandardMaterial3D
 		skin.subsurf_scatter_enabled = true
-		skin.subsurf_scatter_strength = 0.28
+		skin.subsurf_scatter_strength = 0.24
 		skin.subsurf_scatter_skin_mode = true
-		skin.roughness = 0.54
+		skin.roughness = 1.0
+		skin.metallic = 0.0
+		skin.metallic_specular = 0.16
+		skin.normal_scale = 0.68
 		materials[0] = skin
 	_companion_head = materials
 	_record_texture_folder(head_path)
@@ -537,10 +546,10 @@ func select_guide_hair_preset(id: String) -> void:
 	if guide_game_materials:
 		var root_color: Color = preset.get("barva_zaklad", GUIDE_GAME_COLOR)
 		var tip_color: Color = preset.get("barva_svetla", GUIDE_GAME_HIGHLIGHT)
-		var values := {"barva_zaklad": root_color, "barva_odlesk": tip_color,
-			"sediveni": preset.get("sediveni", 0.0)}
+		var gray: float = preset.get("sediveni", 0.0)
 		for material: ShaderMaterial in _guide_hair_materials:
 			var overrides := _guide_hair_materials[material]
+			var values := _guide_game_colors(str(material.get_meta(&"wob_head_group", "")), root_color, tip_color, gray)
 			for parameter: String in values:
 				if not overrides.has(parameter):
 					material.set_shader_parameter(parameter, values[parameter])
@@ -552,6 +561,22 @@ func select_guide_hair_preset(id: String) -> void:
 		for parameter: String in ["barva_zaklad", "barva_svetla", "sediveni"]:
 			if not overrides.has(parameter):
 				material.set_shader_parameter(parameter, preset.get(parameter))
+
+
+static func _guide_game_colors(group: String, root_color: Color, tip_color: Color, gray: float) -> Dictionary:
+	match group:
+		"beard":
+			return {"barva_zaklad": root_color * 0.88, "barva_svetla": tip_color * 0.85,
+				"sediveni": gray, "prosvit": GUIDE_GAME_BACKLIGHT * 0.55}
+		"brow":
+			return {"barva_zaklad": root_color * 0.80, "barva_svetla": tip_color * 0.72,
+				"sediveni": gray * 0.50, "prosvit": Color(0.025, 0.018, 0.012)}
+		"lash":
+			return {"barva_zaklad": Color(0.035, 0.026, 0.019), "barva_svetla": Color(0.065, 0.048, 0.034),
+				"sediveni": 0.0, "prosvit": Color.BLACK}
+		"stubble":
+			return {"barva_zaklad": root_color * 0.85, "barva_svetla": tip_color * 0.80, "sediveni": gray}
+	return {"barva_zaklad": root_color, "barva_svetla": tip_color, "sediveni": gray, "prosvit": GUIDE_GAME_BACKLIGHT}
 
 
 func _bind_scene(node: Node) -> void:
@@ -738,6 +763,7 @@ func _profile(node_name: String, tag: String, surface: int) -> Dictionary:
 	return {
 		"shader": role, "tag": tag, "label": node_name, "atlas": atlas,
 		"color": color, "parameters": parameters, "detail": detail,
+		"custom_parameters": override.get("parameters", {}) if override is Dictionary else {},
 		"textures": override.get("textures", {}) if override is Dictionary else {},
 	}
 
@@ -873,7 +899,7 @@ func _bind(instance: MeshInstance3D, surface: int, profile: Dictionary) -> void:
 	var game_card := guide_game_materials and role == "vlasy_mikro_4k"
 	var game_shell := guide_game_materials and role == "vousy_strniste_shell"
 	var lash := label.to_lower().begins_with("rasy_")
-	if game_shell or (game_card and lash):
+	if game_card and lash:
 		textures.erase("normal_tex")
 	var overrides: Variant = profile.textures
 	if overrides is Dictionary:
@@ -890,24 +916,23 @@ func _bind(instance: MeshInstance3D, surface: int, profile: Dictionary) -> void:
 		return
 	var parameters: Dictionary = profile.parameters
 	if game_card or game_shell:
-		var material_uniforms := {}
-		for uniform: Dictionary in shader.get_shader_uniform_list():
-			material_uniforms[str(uniform.name)] = true
-		var recipe := {}
+		var group := "stubble"
 		if game_card:
 			var name := label.to_lower()
-			var group := "hair" if name.begins_with("vlasy_") else "beard"
+			group = "hair" if name.begins_with("vlasy_") else "beard"
 			if lash:
 				group = "lash"
 			elif name.begins_with("oboci_"):
 				group = "brow"
-			var values: Array = GUIDE_GAME_CARDS[group]
-			recipe = {"alfa_prah": values[0], "jas_nasobic": values[1], "drsnost": values[2],
-				"vitr_sila": values[3], "pouzit_normalu": not lash, "prosvit": GUIDE_GAME_BACKLIGHT}
-		for parameter: String in parameters:
-			if material_uniforms.has(parameter):
-				recipe[parameter] = parameters[parameter]
-		parameters = recipe
+			parameters = GUIDE_GAME_CARDS[group].duplicate()
+		else:
+			var layer := 1 if label.ends_with("_1") else (2 if label.ends_with("_2") else 0)
+			var cut: Vector2 = GUIDE_GAME_SHELL_CUTS[layer]
+			parameters = {"rez_min": cut.x, "rez_max": cut.y, "drsnost": 0.58, "odlesk": 0.12}
+		var custom_parameters: Variant = profile.custom_parameters
+		if custom_parameters is Dictionary:
+			parameters.merge(custom_parameters, true)
+		material.set_meta(&"wob_head_group", group)
 	if profile.tag == "vlasy_podklad":
 		parameters.merge({"jas": 0.7, "drsnost_min": 0.85, "odlesk": 0.25, "kov_sila": 0.0})
 	elif profile.tag == "rasy_karty":
