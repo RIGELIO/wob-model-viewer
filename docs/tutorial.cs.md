@@ -80,7 +80,7 @@ U texturovaného materiálu první změna základní barvy zapne **Plnou barvu**
 
 U modelu bez kostry otevři **Model → Kostra a animace…**. Model můžeš přetáhnout z disku do 3D pohledu.
 
-Ve verzi sestavené z aktuální větve také stačí kliknout na ikonu kosti mezi **Osvětlením** a ikonou robota. Když přejedeš myší přes kost, zobrazí se název **Kostra a animace**. Nový GLB z editoru kostry uvádí použitý Viewer, jeho verzi a RIGELIO Studio v doplňkových metadatech, která zobrazí záložka **ⓘ**.
+Ve verzi sestavené z aktuální větve také stačí kliknout na ikonu kosti před ikonou robota. Když přejedeš myší přes kost, zobrazí se název **Kostra a animace**. Nový GLB z editoru kostry uvádí použitý Viewer, jeho verzi a RIGELIO Studio v doplňkových metadatech, která zobrazí záložka **ⓘ**.
 
 1. Vyber šablonu **Člověk** nebo **Čtyřnožec**, případně usazení podle záchytných bodů. V prázdné kostře klikni na **Přidat kloub** a umísti ho v náhledu.
 2. Klouby doladíš tažením z více pohledů. S volbou **Posun celé kostry** táhneš za libovolný kloub. **Zkušební póza** připraví náhled ohybu sítě a odemkne klipy.

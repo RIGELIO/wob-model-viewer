@@ -9,6 +9,7 @@ const PATHS := {
 	"mesh": '<path d="M12 3l9 17H3zM7 14h10M12 3v11"/>',
 	"layers": '<path d="M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/>',
 	"bone": '<path d="M9 14l5-5c-1-3 2-5 4-3 2 2 0 5-2 5l-5 5c0 2-3 4-5 2-2-2 0-5 3-4z"/>',
+	"head": '<path d="M8 21v-3.2a7.4 7.4 0 0 1-3-6V10a7 7 0 0 1 14 0l1.3 3.2-2 .5v2.6c0 1-.9 1.7-1.8 1.7H14v3"/><path d="M15.5 10.5h.05"/>',
 	"robot": '<rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 7V3m-9 8h1m-1 5h1m16-5h1m-1 5h1M9 16h6"/><circle cx="8.7" cy="12" r=".85" fill="currentColor" stroke="none"/><circle cx="15.3" cy="12" r=".85" fill="currentColor" stroke="none"/>',
 	"human_rig": '<circle cx="12" cy="4" r="2.1"/><path d="M5 14l2.4-5H16.6L19 14M12 6.1V15m0 0-3 6m3-6 3 6"/><circle cx="12" cy="14.5" r="1.15" fill="currentColor"/>',
 	"quadruped_rig": '<path d="M3 19l3-8 9 1 2-6 3 2 2 2-4 1-3 1 2 7M6 11L3 8"/><circle cx="6" cy="11" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/>',

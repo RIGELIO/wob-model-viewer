@@ -307,10 +307,11 @@ var _editor_materials: MaterialInspector
 var _material_section: VBoxContainer
 var _lighting_section: VBoxContainer
 var _material_page: VBoxContainer
+var _head_page: VBoxContainer
 var _rig_page: VBoxContainer
 var _lighting_page: VBoxContainer
 var _inspector_tabs: Array[Button]
-enum InspectorTab { MATERIAL, LIGHTING, RIG, AI, INFO }
+enum InspectorTab { MATERIAL, LIGHTING, HEAD, RIG, AI, INFO }
 
 var _info_panel: VBoxContainer
 var _ai_panel: VBoxContainer
@@ -1525,11 +1526,12 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	column.add_child(tabs)
 	var group := ButtonGroup.new()
 	var active := UiGlyphs.active_tab()
-	active.set_content_margin(SIDE_LEFT, 7.0)
-	active.set_content_margin(SIDE_RIGHT, 7.0)
-	var titles := ["Materiál", "Osvětlení", "", "", ""]
-	var icons := ["layers", "sun", "bone", "robot", "info"]
+	active.set_content_margin(SIDE_LEFT, 5.0)
+	active.set_content_margin(SIDE_RIGHT, 5.0)
+	var titles := ["Materiál", "Osvětlení", "", "", "", ""]
+	var icons := ["layers", "sun", "head", "bone", "robot", "info"]
 	var labels := {
+		InspectorTab.HEAD: "Hlava",
 		InspectorTab.RIG: "Kostra a animace…",
 		InspectorTab.AI: "Návrhy pohybu pomocí AI",
 		InspectorTab.INFO: "Informace o objektu",
@@ -1537,9 +1539,9 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	for index in titles.size():
 		var tab := Button.new()
 		tab.text = titles[index]
-		tab.icon = UiGlyphs.texture(icons[index], GOLD, 23)
+		tab.icon = UiGlyphs.texture(icons[index], GOLD, 20)
 		if labels.has(index):
-			tab.custom_minimum_size.x = 43.0
+			tab.custom_minimum_size.x = 38.0
 			var label := tr(labels[index])
 			tab.tooltip_text = label
 			tab.accessibility_name = label
@@ -1550,10 +1552,10 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 		tab.size_flags_stretch_ratio = 0.76 if index == InspectorTab.MATERIAL else 1.0
 		tab.toggle_mode = true
 		tab.button_group = group
-		tab.add_theme_font_size_override("font_size", 16)
-		tab.add_theme_constant_override("h_separation", 7)
-		tab.add_theme_stylebox_override("normal", _box(INK, BORDER, 1, 7))
-		tab.add_theme_stylebox_override("hover", _box(Color("#282522"), BORDER, 1, 7))
+		tab.add_theme_font_size_override("font_size", 15)
+		tab.add_theme_constant_override("h_separation", 6)
+		tab.add_theme_stylebox_override("normal", _box(INK, BORDER, 1, 5))
+		tab.add_theme_stylebox_override("hover", _box(Color("#282522"), BORDER, 1, 5))
 		tab.add_theme_stylebox_override("pressed", active)
 		tab.add_theme_stylebox_override("hover_pressed", active)
 		tab.add_theme_color_override("font_pressed_color", Color("#eed398"))
@@ -1607,6 +1609,12 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	_material_page = VBoxContainer.new()
 	_material_page.add_theme_constant_override("separation", 8)
 	list.add_child(_material_page)
+	_head_page = VBoxContainer.new()
+	list.add_child(_head_page)
+	var head := _section(_head_page, "Hlava", false, true, "head")
+	var head_hint := _label(head, "Připravujeme nástroje pro vlasy, obočí, řasy, vousy a mimiku.", 14, MUTED)
+	head_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_head_page.hide()
 	_rig_page = VBoxContainer.new()
 	_rig_page.add_theme_constant_override("separation", 8)
 	list.add_child(_rig_page)
@@ -1875,6 +1883,8 @@ func focus_inspector(control: Control) -> void:
 	if control == _inspector_list:
 		if _inspector_tabs[InspectorTab.LIGHTING].button_pressed:
 			tab = InspectorTab.LIGHTING
+		elif _inspector_tabs[InspectorTab.HEAD].button_pressed:
+			tab = InspectorTab.HEAD
 		elif _inspector_tabs[InspectorTab.RIG].button_pressed:
 			tab = InspectorTab.RIG
 	elif control == _rig_page or _rig_page.is_ancestor_of(control):
@@ -1894,8 +1904,9 @@ func _select_inspector_tab(index: int) -> void:
 	_inspector_tabs[index].set_pressed_no_signal(true)
 	_info_panel.visible = index == InspectorTab.INFO
 	(_ai_panel.get_parent() as Control).visible = index == InspectorTab.AI
-	_inspector_scroll.visible = index in [InspectorTab.MATERIAL, InspectorTab.RIG, InspectorTab.LIGHTING]
+	_inspector_scroll.visible = index in [InspectorTab.MATERIAL, InspectorTab.HEAD, InspectorTab.RIG, InspectorTab.LIGHTING]
 	_material_page.visible = index == InspectorTab.MATERIAL
+	_head_page.visible = index == InspectorTab.HEAD
 	_rig_page.visible = index == InspectorTab.RIG
 	_lighting_page.visible = index == InspectorTab.LIGHTING
 	_inspector_scroll.scroll_vertical = 0
@@ -3228,6 +3239,8 @@ func _change_locale(index: int) -> void:
 	_refresh_panel_handle(_toolbar_panel)
 	_refresh_panel_handle(_inspector_panel)
 	_refresh_cut()
+	_inspector_tabs[InspectorTab.HEAD].tooltip_text = tr("Hlava")
+	_inspector_tabs[InspectorTab.HEAD].accessibility_name = tr("Hlava")
 	_inspector_tabs[InspectorTab.RIG].tooltip_text = tr("Kostra a animace…")
 	_inspector_tabs[InspectorTab.RIG].accessibility_name = tr("Kostra a animace…")
 	_inspector_tabs[InspectorTab.AI].tooltip_text = tr("Návrhy pohybu pomocí AI")
