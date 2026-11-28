@@ -160,7 +160,7 @@ platform="{platform}"
 runnable=true
 dedicated_server=false
 export_filter="all_resources"
-include_filter="production/manifest.json,production/vehicles/vuz_dlazdice.json,art/icon.ico,art/startup.png,tools/blend_bridge.py"
+include_filter="production/manifest.json,production/vehicles/vuz_dlazdice.json,art/icon.ico,art/startup.png,tools/blend_bridge.py,tools/blend_render.py"
 exclude_filter=""
 
 [preset.0.options]
@@ -212,7 +212,8 @@ def export(args, stage):
         gif_encoder = target / ("wob-gif.exe" if name == "Windows" else "wob-gif")
         env = dict(os.environ, GOOS=name.lower(), GOARCH="amd64", CGO_ENABLED="0")
         subprocess.run([args.go, "build", "-trimpath", "-ldflags=-s -w", "-o", str(gif_encoder),
-                        str(HERE / "tools" / "gif.go")], env=env, check=True)
+                        str(HERE / "tools" / "gif.go"), str(HERE / "tools" / "watch.go"),
+                        str(HERE / "tools" / f"watch_{name.lower()}.go")], env=env, check=True)
         gif_encoder.chmod(0o755)
         shutil.copy2(go_root / "LICENSE", target / "Go-LICENSE.txt")
         for guide in (HERE / "docs").glob("README.*.md"):

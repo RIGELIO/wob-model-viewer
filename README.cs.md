@@ -1,6 +1,6 @@
 # WoB Model Viewer
 
-[English guide](README.md) · [Podrobný tutoriál](docs/tutorial.cs.md) · [AI a PowerShell](docs/ai-powershell.cs.md) · [Podpořit vývoj](docs/support.md) · [Wars of Bohemia](https://warsofbohemia.com/)
+[English guide](README.md) · [Podrobný tutoriál](docs/tutorial.cs.md) · [Podpořit vývoj](docs/support.md) · [Wars of Bohemia](https://warsofbohemia.com/)
 
 Offline desktopový prohlížeč GLB, glTF, FBX, OBJ, STL a 3MF pro kontrolu geometrie, materiálů a animací. Podporuje původní shadery postav a sdílené atlasy Wars of Bohemia.
 
@@ -36,17 +36,9 @@ Pro aktualizaci ve Windows stáhni a spusť novější instalátor. Rozpozná re
 
 ## První kroky
 
-Od verze 1.5.2 zobrazí záložka **ⓘ** vedle osvětlení údaje o výběru ve stromu scény. **Ctrl+T** otevře terminál prohlížeče. Seznam příkazů vrátí `help`. [Tutoriál](docs/tutorial.cs.md) · [Návod pro AI a PowerShell](docs/ai-powershell.cs.md)
+Od verze 1.5.2 zobrazí záložka **ⓘ** vedle osvětlení údaje o výběru ve stromu scény. **Ctrl+T** otevře terminál prohlížeče. Seznam příkazů vrátí `help`. [Tutoriál](docs/tutorial.cs.md)
 
-V nabídce **Nápověda → Průvodce krok za krokem** je šest lekcí. Nabídky **Pohled**, **Animace** a **Model** zpřístupňují ovládání. Nastavení přehrávání, materiálů, osvětlení, zobrazení a editace najdeš vpravo v inspektoru. Vlevo je strom scény s viditelností sítí a výběrem materiálů, kostry a klipů. Časová osa dole obsahuje krok zpět, přehrávání, krok vpřed, rychlost a smyčku.
-
-## Nástroje animace
-
-Viewer 1.5 je zdarma a běží offline bez účtu a aktivace. Pro animovaný model s kostrou otevři **Model → Editor pohybu**. Můžeš vybírat klouby, krokovat po snímcích, zkoušet úpravy a kreslit značky vázané na kost. **Analyzovat pohyb** prověří kontakt chodidel, skoky rotace a návaznost smyčky. Kliknutím na nález přeskočíš na jeho čas. **Export reportu a úprav** výsledky uloží do JSONu.
-
-Pro model bez kostry zvol **Model → Navrhnout novou kostru**. Začni lidskou nebo zvířecí šablonou nebo klikni na **Přidat kloub** a umísti ho do pohledu. Tažením upravíš polohu kloubu. Návrh `.wobrig` můžeš znovu otevřít a kostru vyexportovat do samostatného GLB.
-
-Před volbou **Export animace GIF** nastav interval, FPS a rozlišení v nabídce **Model → Rozsah animace**. Přiložený kodér GIF ponech vedle přenosného programu.
+V nabídce **Nápověda → Průvodce krok za krokem** je šest lekcí. Nabídky **Pohled** a **Animace** zpřístupňují ovládání. Nastavení přehrávání, materiálů, osvětlení a zobrazení najdeš vpravo v inspektoru. Vlevo je strom scény s viditelností sítí a výběrem materiálů, kostry a klipů. Časová osa dole obsahuje krok zpět, přehrávání, krok vpřed, rychlost a smyčku.
 
 ## Manifesty vozů
 

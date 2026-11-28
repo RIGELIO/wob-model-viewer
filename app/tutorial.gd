@@ -14,16 +14,16 @@ const LESSONS := [
 		"Vpravo v části Osvětlení vyber panorama HDRI nebo načti vlastní. Nastav světlo a odrazy samostatně a vyzkoušej denní, noční nebo cyklickou oblohu.\n\nV části Díly a materiály vyber síť či povrch a zapni izolaci. Pokud se materiál nenačetl, klikni na upozornění ve stavovém řádku. Zobrazí se protokol s podrobnostmi.",
 	],
 	[
-		"Přehrávání a rozbor pohybu",
-		"Vyber klip vpravo v části Přehrávání animace. Přehrávej, krokuj nebo přepínej smyčku v horní nabídce Animace. Rychlost uprav vpravo, čas zvol na spodní časové ose.\n\nPro animaci s kostrou otevři Model → Analyzovat pohyb. Kliknutím na nález přejdeš na jeho čas. Pro smyčku jen v části klipu zapni Výřez a označ dvě hranice na pravítku pod posuvníkem. Rozsah exportu a vzorkování nastav v Model → Rozsah animace.",
+		"Přehrávání animace",
+		"Vyber klip vpravo nebo na časové ose. Použij přehrávání, krokování, rychlost a smyčku.\n\nPro opakování části klipu zapni Výřez a označ dvě hranice na pravítku.",
 	],
 	[
-		"Úpravy pohybu a nová kostra",
-		"Pro animovanou kostru otevři Model → Editor pohybu. Klikni na kost v pohledu a použij ovládání v pravém panelu k úpravě rotace snímku, přichycení končetiny nebo kreslení značky.\n\nPro model bez kostry otevři Model → Kostra a animace… a pokračuj podle kroků vpravo. Kostru vytvoříš výběrem šablony nebo označením bodů v pohledu. Zapni zkušební pózu, vytvoř klip a uprav klíče na časové ose.",
+		"Původní render Blenderu",
+		"Soubor → Vykreslit scénu Blenderu zobrazí snímek z aktivní kamery scény včetně jejích materiálů, světel a barevného profilu.",
 	],
 	[
 		"Uložení práce a export",
-		"Soubor → Uložit jako uloží relaci pohledu do souboru .wobview. Z nabídky Soubor vytvoř i snímek 4K.\n\nV nabídce Model můžeš uložit report s úpravami nebo vyexportovat GIF. Před GIFem nastav časový výřez, FPS a rozlišení v nabídce Rozsah animace. Návrh kostry se ukládá v pravém panelu jako .wobrig nebo exportuje do nového GLB.",
+		"Soubor → Uložit jako uloží relaci pohledu do souboru .wobview. Ze stejné nabídky vytvoř snímek 4K. V záložce ⓘ můžeš exportovat údaje do JSON nebo CSV.",
 	],
 ]
 

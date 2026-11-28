@@ -1458,3 +1458,75 @@ msgstr "Attack has no assigned clip. Open Animation → Movement test clip assig
 
 msgid "Animace → Test pohybu: WASD chůze, Shift běh, mezerník skok, krátké C přikrčení, podržení C leh, E nebo Ctrl + levý klik útok, Esc konec."
 msgstr "Animation → Movement test: WASD walk, Shift run, Space jump, tap C to crouch, hold C to go prone, E or Ctrl + left-click to attack, Esc to exit."
+
+msgid "WoB Model Viewer · chyba"
+msgstr "WoB Model Viewer · error"
+
+msgid "Nahlásit chybu"
+msgstr "Report an issue"
+
+msgid "Nahlásit chybu…"
+msgstr "Report an issue…"
+
+msgid "Popiš, co se stalo. K e-mailu můžeš přidat místní protokol."
+msgstr "Describe what happened. You can attach the local log to your email."
+
+msgid "Viewer byl ukončen po třech minutách bez odezvy."
+msgstr "The viewer was closed after three minutes without a response."
+
+msgid "Viewer se neočekávaně ukončil."
+msgstr "The viewer exited unexpectedly."
+
+msgid "Protokol zůstal uložený. Můžeš ho přiložit k hlášení."
+msgstr "The log was saved. You can attach it to your report."
+
+msgid "Otevřít soubor protokolu"
+msgstr "Open log file"
+
+msgid "Připravit e-mail"
+msgstr "Compose email"
+
+msgid "Co se stalo?\n\nKroky k zopakování:\n\n"
+msgstr "What happened?\n\nSteps to reproduce:\n\n"
+
+msgid "E-mailového klienta se nepodařilo otevřít. Adresa a text jsou ve schránce."
+msgstr "Could not open an email client. The address and message are on the clipboard."
+
+msgid "Vykreslit scénu Blenderu…"
+msgstr "Render Blender scene…"
+
+msgid "Blender vykresluje scénu · %s"
+msgstr "Blender is rendering the scene · %s"
+
+msgid "Scéna Blenderu → render aktivní kamery"
+msgstr "Blender scene → active camera render"
+
+msgid "Blender vykresluje scénu…"
+msgstr "Blender is rendering the scene…"
+
+msgid "Skript pro vykreslení Blenderu nelze připravit."
+msgstr "Could not prepare the Blender render script."
+
+msgid "Blender nevytvořil snímek. Ověř, že scéna má aktivní kameru."
+msgstr "Blender did not produce an image. Check that the scene has an active camera."
+
+msgid "Blender nevytvořil snímek."
+msgstr "Blender did not produce an image."
+
+msgid "Vykreslování Blenderu zrušeno."
+msgstr "Blender rendering canceled."
+
+msgid "Render Blenderu · %s"
+msgstr "Blender render · %s"
+
+msgid "Původní render Blenderu"
+msgstr "Original Blender render"
+
+msgid "Vyber klip vpravo nebo na časové ose. Použij přehrávání, krokování, rychlost a smyčku.\n\nPro opakování části klipu zapni Výřez a označ dvě hranice na pravítku."
+msgstr "Choose a clip in the inspector or timeline. Play, step, adjust the speed and toggle looping.\n\nTo repeat a section, enable Cut and mark two boundaries on the ruler."
+
+msgid "Soubor → Vykreslit scénu Blenderu zobrazí snímek z aktivní kamery scény včetně jejích materiálů, světel a barevného profilu."
+msgstr "File → Render Blender scene shows an image from the active camera with the original materials, lighting, and color profile."
+
+msgid "Soubor → Uložit jako uloží relaci pohledu do souboru .wobview. Ze stejné nabídky vytvoř snímek 4K. V záložce ⓘ můžeš exportovat údaje do JSON nebo CSV."
+msgstr "File → Save As stores a .wobview session. Use the same menu for a 4K screenshot. The info tab exports details as JSON or CSV."

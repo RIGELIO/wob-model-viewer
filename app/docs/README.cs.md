@@ -32,31 +32,6 @@ Přenášejí se objekty, které podporuje Blenderův export do glTF, včetně z
 
 V nabídce **Nápověda → Průvodce krok za krokem** je šest lekcí. Nabídky **Pohled**, **Animace** a **Model** zpřístupňují ovládání. Nastavení přehrávání, materiálů, osvětlení, zobrazení a editace najdeš vpravo v inspektoru. Vlevo je strom scény s viditelností sítí a výběrem materiálů, kostry a klipů. Časová osa dole obsahuje krok zpět, přehrávání, krok vpřed, rychlost a smyčku.
 
-## Nástroje animace
-
-V záložce **ⓘ** vedle osvětlení najdeš údaje o výběru ve stromu scény. Kořen zobrazí soubor a celkové statistiky, vrstva vlastní geometrii a atributy. **Ctrl+T** otevře terminál prohlížeče. Zadej `help`, `info model` nebo třeba `cut 0.4 1.2` a `play`.
-
-Záložka **ⓘ** nabízí **Export JSON** a **Export CSV** pro aktuální výběr. V terminálu použij `export info "objekt.json" model` pro celý objekt nebo `export info "vrstva.csv" selection` pro výběr ve stromu.
-
-Pro bezokenní export celé složky z PowerShellu spusť `& ".\WoB Model Viewer.console.exe" --headless -- "--export-info=Q:\Hotove-modely" "--output-dir=D:\Exporty\WoB" --format=json`. Pro Linux použij `./wob-model-viewer` se stejnými přepínači a linuxovými cestami.
-
-Parametr `--recursive` zahrne podsložky. Pro jeden přehled s cestami a počty trojúhelníků přidej `"--summary-csv=D:\Exporty\prehled.csv"`. Samostatné reporty se vytvářejí při zadání `--output-dir`.
-
-**Soubor → Exportovat pro 3D tisk…** uloží viditelnou geometrii ze základní pózy nebo aktuálního snímku animace do STL, 3MF či OBJ. Výstup používá milimetry a osu Z nahoru. Viewer načítá také OBJ, binární a textové STL i 3MF.
-
-Viewer 1.5 je zdarma a běží offline bez účtu a aktivace. Pro animovaný model s kostrou otevři **Model → Editor pohybu**. Můžeš vybírat klouby, krokovat po snímcích, zkoušet úpravy a kreslit značky vázané na kost. **Analyzovat pohyb** prověří kontakt chodidel, skoky rotace a návaznost smyčky. Kliknutím na nález přeskočíš na jeho čas. **Export reportu a úprav** výsledky uloží do JSONu.
-
-U modelu bez kostry otevři **Model → Kostra a animace…**. Model můžeš přetáhnout z disku do 3D pohledu.
-
-1. Vyber šablonu **Člověk** nebo **Čtyřnožec**, případně usazení podle záchytných bodů. V prázdné kostře klikni na **Přidat kloub** a umísti ho v náhledu.
-2. Klouby doladíš tažením z více pohledů. S volbou **Posun celé kostry** táhneš za libovolný kloub. **Zkušební póza** připraví náhled ohybu sítě a odemkne klipy.
-3. Vyber předlohu nebo prázdný klip, nastav délku a klikni na **Vytvořit**. Vyber kloub, nastav čas na ose a použij **Nastavit rotaci klíče**. Klíč přetáhneš tažením za kosočtverec. Návrh pohybu `.wobmotion` lze přetáhnout do pohledu se zapnutou zkušební pózou.
-4. **Uložit návrh kostry** uchová klouby, váhy a klipy v souboru `.wobrig`. **Exportovat GLB** vytvoří nový model s kostrou a vytvořenými klipy.
-
-**Lokální AI · Qwen3 4B** je volitelná. V běžící Ollamě jednou stáhni model příkazem `ollama pull qwen3:4b`. Otevři záložku **AI** mezi Osvětlením a informacemi, zapni přepínač a vyber roli **Animátor**, **Korektor klipu** nebo **Kontrola smyčky**. Napiš zadání a zvol **Vytvořit návrh pohybu**. Viewer posílá na místní adresu `127.0.0.1:11434` zadání, názvy kloubů a schéma klipu. Klíče vybraného klipu připojí po zapnutí **Povolit použití vybraného klipu**. Výsledek ověří a přidá jako nový klip k doladění. Vypnutí přepínače zruší probíhající požadavek Vieweru. [Qwen3 4B](https://ollama.com/library/qwen3:4b) · [Ollama a místní režim](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
-
-Před volbou **Export animace GIF** nastav interval, FPS a rozlišení v nabídce **Model → Rozsah animace**. Přiložený kodér GIF ponech vedle přenosného programu.
-
 ## Manifesty vozů
 
 Otevři `vuz_*_manifest.json` nebo jeden z GLB souborů z téže složky. Prohlížeč přiřadí produkční shader vozu, mapy albeda, normál a ORM a u dlaždicových modelů zachová význam `UV2` a `COLOR_0`. Stav vozu a úroveň detailů lze přepínat vpravo v části **Model a LOD**. `*_atlas.json` popisuje rozložení UV atlasu.
@@ -175,3 +150,13 @@ Po otevření modelu zapni **Animace → Test pohybu**. WASD posouvá postavu po
 | Útok | `Utok`, `Uder`, `Attack` |
 
 Přiřazení lze změnit v **Animace → Přiřazení klipů testu pohybu**. Ve stromu **Scéna → Klipy animace** klikni pravým tlačítkem na klip, zvol **Přiřadit pro test pohybu…** a vyber akci v nabídce nahoře. Volba **Automaticky** obnoví odhad podle názvu a **Bez klipu** přiřazení vypne. Nastavení uložíš jako `.wobview`. Test používá jednoduchý pohyb po rovině a stávající klipy modelu.
+
+### Protokol pádu a hlášení chyby
+
+V nabídce **Nápověda → Nahlásit chybu…** otevřeš místní protokol a připravíš e-mail pro `admin@rigelio.com`. Doplň kroky k zopakování a případný protokol přilož ručně. Odeslání proběhne v e-mailovém klientu.
+
+Samostatný pomocný proces sleduje odezvu desktopové aplikace. Při pádu uloží protokol a ukáže okno s chybou. Po třech minutách bez odezvy ukončí příslušný proces Vieweru a uloží zprávu o zamrznutí. Protokoly jsou v uživatelské složce aplikace v `logs` a záznamy o pádu v `stability`. Běhy z terminálu v režimu `--headless` zapisují protokol bez hlídání okna.
+
+### Původní render Blenderu
+
+V nabídce **Soubor → Vykreslit scénu Blenderu…** zobrazíš výstup z aktivní kamery se světly, materiály a barevným profilem původní scény. Po otevření souboru .blend můžeš dál prohlížet orbitální náhled.
