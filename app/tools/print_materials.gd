@@ -25,6 +25,7 @@ func prepare_model(path: String, _manifest: RefCounted = null) -> String:
 	if not file:
 		return tr("Soubor nelze přečíst (%s).") % error_string(FileAccess.get_open_error())
 	file_bytes = file.get_length()
+	report_load(LoadPhase.GEOMETRY)
 	var valid := false
 	match path.get_extension().to_lower():
 		"3mf":
@@ -84,7 +85,10 @@ func _read_stl(file: FileAccess) -> bool:
 		file.seek(80)
 		var count := file.get_32()
 		if 84 + count * 50 == file_bytes:
+			report_load(LoadPhase.GEOMETRY, 0.0)
 			for facet in count:
+				if (facet & 4095) == 0:
+					report_load(LoadPhase.GEOMETRY, float(facet) / count)
 				file.seek(84 + facet * 50 + 12)
 				var corners := PackedVector3Array()
 				for point in 3:
@@ -98,7 +102,11 @@ func _read_stl(file: FileAccess) -> bool:
 	if not file.get_line().strip_edges().begins_with("solid"):
 		return false
 	var corners := PackedVector3Array()
+	var lines_read := 0
 	while file.get_position() < file_bytes:
+		if (lines_read & 4095) == 0:
+			report_load(LoadPhase.GEOMETRY, float(file.get_position()) / file_bytes)
+		lines_read += 1
 		var fields := _fields(file.get_line())
 		if fields.is_empty():
 			continue
@@ -153,7 +161,11 @@ func _read_obj(file: FileAccess, folder: String) -> bool:
 	var group := "OBJ"
 	var material := ""
 	var printing := false
+	var lines_read := 0
 	while file.get_position() < file_bytes:
+		if (lines_read & 4095) == 0:
+			report_load(LoadPhase.GEOMETRY, float(file.get_position()) / file_bytes)
+		lines_read += 1
 		var line := file.get_line().strip_edges()
 		if line == PRINT_OBJ and positions.is_empty():
 			printing = true

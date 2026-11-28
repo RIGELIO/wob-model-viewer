@@ -10,6 +10,7 @@ func prepare_model(path: String, _manifest: RefCounted = null) -> String:
 		return tr("Soubor FBX nelze otevřít (%s).") % error_string(FileAccess.get_open_error())
 	file_bytes = file.get_length()
 	file.close()
+	report_load(LoadPhase.GEOMETRY)
 	_document = FBXDocument.new()
 	_state = FBXState.new()
 	var result := _document.append_from_file(path, _state, IMPORT_FLAGS)

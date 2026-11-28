@@ -21,6 +21,9 @@ const ALIASES := {
 	"vousy_strniste_shell": "vousy_strniste_shell", "stubble_shell": "vousy_strniste_shell",
 }
 
+enum LoadPhase { FILE, MATERIALS, GEOMETRY, TEXTURES, LODS, SCENE, VIEW }
+
+
 class SourceNodes extends GLTFDocumentExtension:
 	var indices: Dictionary
 
@@ -71,6 +74,9 @@ var _images: Dictionary[String, Image]
 var load_timings: Dictionary[String, int]
 var texture_cache: TextureCache
 var _keep_immutable_tracks := false
+var _load_guard := Mutex.new()
+var _load_phase := LoadPhase.FILE
+var _load_fraction := -1.0
 
 
 class TextureCache extends RefCounted:
@@ -146,6 +152,20 @@ class TextureCache extends RefCounted:
 			image.generate_mipmaps()
 		return image
 
+func report_load(phase: LoadPhase, fraction := -1.0) -> void:
+	_load_guard.lock()
+	_load_phase = phase
+	_load_fraction = fraction
+	_load_guard.unlock()
+
+
+func load_progress() -> Dictionary:
+	_load_guard.lock()
+	var progress := {"phase": _load_phase, "fraction": _load_fraction}
+	_load_guard.unlock()
+	return progress
+
+
 func import_model(path: String, manifest: RefCounted = null) -> String:
 	var error := prepare_model(path, manifest)
 	return finish_model() if error.is_empty() else error
@@ -167,6 +187,7 @@ func prepare_model(path: String, manifest: RefCounted = null) -> String:
 	var mat_defs: Variant = original.get("materials", [])
 	if not mesh_defs is Array or not nodes is Array or not mat_defs is Array:
 		return tr("GLB má neplatnou strukturu uzlů, sítí nebo materiálů.")
+	report_load(LoadPhase.MATERIALS)
 	vehicle = manifest if manifest else VehicleManifest.for_model(path)
 	if vehicle:
 		vehicle_state = vehicle.state_for(path)
@@ -234,6 +255,7 @@ func prepare_model(path: String, manifest: RefCounted = null) -> String:
 	_keep_immutable_tracks = _has_zero_scale(nodes)
 	load_timings["lookup"] = Time.get_ticks_msec() - started
 	started = Time.get_ticks_msec()
+	report_load(LoadPhase.GEOMETRY)
 	var source_nodes := SourceNodes.new()
 	_document = GLTFDocument.new()
 	_state = GLTFState.new()
@@ -247,6 +269,7 @@ func prepare_model(path: String, manifest: RefCounted = null) -> String:
 		return tr("Godot model nenačetl (%s).") % error_string(result)
 	load_timings["gltf"] = Time.get_ticks_msec() - started
 	started = Time.get_ticks_msec()
+	report_load(LoadPhase.TEXTURES)
 	if _guide_catalog or _short_catalog:
 		_prepare_catalog_companions()
 	load_timings["companion"] = Time.get_ticks_msec() - started
