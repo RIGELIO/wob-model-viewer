@@ -87,6 +87,8 @@ Open **Scene → Points → Add custom point**. Click a surface for a point or d
 
 In the **Head** tab, choose **Eyes only**, **Mouth only** or **Teeth only**. The filters use mesh and material names. A fused mesh with a single shared material needs labeled parts first. **Skeleton X-ray** displays existing bones through the model.
 
+For GuideClump catalog models, keep the production shaders in `shadery_godot4` and the atlases and `barvy_vlasu.json` in `textury_4k`. The Viewer looks beside the model and up to two folders above it. You can also select `textury_4k` manually. In **Head**, choose the same preset you use in the game. When the Medium hazelnut brown preset is available, the Viewer uses it on first open. The selection is saved in `.wobview` sessions and retained when switching LODs.
+
 ## Create a rig and animation
 
 For an unrigged model, open **Model → Rig & Animation…**. Drop your model from disk into the 3D view.

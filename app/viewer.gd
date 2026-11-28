@@ -311,6 +311,7 @@ var _lighting_section: VBoxContainer
 var _material_page: VBoxContainer
 var _head_page: VBoxContainer
 var _head_filter: OptionButton
+var _guide_hair_picker: OptionButton
 var _head_xray: CheckButton
 var _rig_page: VBoxContainer
 var _lighting_page: VBoxContainer
@@ -1691,6 +1692,10 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	_head_filter.item_selected.connect(_filter_head_parts)
 	_head_filter.disabled = true
 	head.add_child(_head_filter)
+	_guide_hair_picker = OptionButton.new()
+	_guide_hair_picker.item_selected.connect(_choose_guide_hair_preset)
+	_guide_hair_picker.hide()
+	head.add_child(_guide_hair_picker)
 	_head_xray = CheckButton.new()
 	_head_xray.text = "Rentgen kostry"
 	_head_xray.disabled = true
@@ -1996,6 +2001,31 @@ func _select_inspector_tab(index: int) -> void:
 	_inspector_scroll.scroll_vertical = 0
 	if index == InspectorTab.INFO:
 		_refresh_object_info()
+
+
+func _refresh_guide_hair_picker() -> void:
+	_guide_hair_picker.clear()
+	_guide_hair_picker.tooltip_text = tr("Produkční paleta vlasů a vousů")
+	_guide_hair_picker.accessibility_name = _guide_hair_picker.tooltip_text
+	var model := stage.model
+	_guide_hair_picker.visible = model != null and not model.guide_hair_palette.is_empty()
+	if not _guide_hair_picker.visible:
+		return
+	_guide_hair_picker.add_item(tr("Výchozí parametry shaderu"))
+	_guide_hair_picker.set_item_metadata(0, "")
+	var selected := 0
+	for id: String in model.guide_hair_palette:
+		var index := _guide_hair_picker.item_count
+		_guide_hair_picker.add_item(id.capitalize())
+		_guide_hair_picker.set_item_metadata(index, id)
+		if id == model.guide_hair_preset:
+			selected = index
+	_guide_hair_picker.select(selected)
+
+
+func _choose_guide_hair_preset(index: int) -> void:
+	if stage.model:
+		stage.model.select_guide_hair_preset(str(_guide_hair_picker.get_item_metadata(index)))
 
 
 func _filter_head_parts(index: int) -> void:
@@ -2660,6 +2690,9 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 	var label := "Převádím scénu v Blenderu…" if importer is BlendMaterials else "Načítám…"
 	if not _begin_loading(path.get_file(), path, label):
 		return false
+	var previous_hair_preset: Variant = null
+	if stage.model and (keep_lod_family or path == _path):
+		previous_hair_preset = stage.model.guide_hair_preset
 	var load_started := Time.get_ticks_msec()
 	_loading_started = load_started
 	_loading_importer = importer
@@ -2712,6 +2745,9 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 	_path = path
 	_head_filter.select(0)
 	_head_filter.disabled = false
+	if previous_hair_preset is String:
+		importer.select_guide_hair_preset(previous_hair_preset)
+	_refresh_guide_hair_picker()
 	_head_xray.disabled = stage._skeletons.is_empty()
 	_texture_directory = texture_directory
 	_textures_button.disabled = not path.get_extension().to_lower() in ["glb", "gltf"]
@@ -2958,6 +2994,7 @@ func _save_view_to(path: String) -> void:
 		"hidden_parts": stage.hidden_parts_state(),
 		"material_previews": _editor_materials.snapshot(path),
 		"detail_points": _detail_points.marks.duplicate(true),
+		"guide_hair_preset": stage.model.guide_hair_preset,
 		"camera": stage.camera_state(),
 		"model_transform": stage.model_transform_state(),
 		"clip": str(stage.current_clip),
@@ -2982,6 +3019,10 @@ func _open_view(path: String) -> bool:
 	var texture_directory := ViewFile.unpack_path(path, folder) if folder is String else ""
 	if not await _load_model(ViewFile.unpack_path(path, state["model"]), false, null, texture_directory):
 		return false
+	var hair_preset: Variant = state.get("guide_hair_preset")
+	if hair_preset is String:
+		stage.model.select_guide_hair_preset(hair_preset)
+		_refresh_guide_hair_picker()
 	stage.restore_hidden_parts(state.get("hidden_parts", []))
 	_editor_materials.restore(state.get("material_previews", []), path)
 	_detail_points.replace(state.get("detail_points", []))
@@ -3397,6 +3438,7 @@ func _change_locale(index: int) -> void:
 		_inspector_tabs[tab_index].accessibility_name = label
 	for item in _head_filter.item_count:
 		_head_filter.set_item_text(item, tr(["Celý model", "Pouze oči", "Pouze ústa", "Pouze zuby"][item]))
+	_refresh_guide_hair_picker()
 	_refresh_object_info()
 	if stage.model:
 		var row := _parts.get_selected()
