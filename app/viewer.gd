@@ -342,8 +342,8 @@ const LIGHT_PRESETS := [
 		"intensity": 0.85, "fill": 0.10, "rim": 0.16, "azimuth": -48.0, "elevation": 46.0,
 		"light_size": 0.5, "direct_specular": 0.30}},
 	{"title": "Hlava · ateliér 1419", "sky": Stage.GUIDE_STUDIO_MODE, "values": {
-		"intensity": 1.85, "fill": 0.55, "rim": 1.45, "azimuth": 34.0, "elevation": 31.46,
-		"light_size": 0.0, "direct_specular": 1.0, "hdri_intensity": 0.62}},
+		"intensity": 1.25, "fill": 0.45, "rim": 0.65, "azimuth": 34.0, "elevation": 31.46,
+		"light_size": 0.0, "direct_specular": 1.0, "hdri_intensity": 0.78}},
 	{"title": "Hlava · venkovní 1419", "sky": Stage.GUIDE_OUTDOOR_MODE, "values": {
 		"intensity": 2.0, "fill": 0.35, "rim": 1.75, "azimuth": 34.0, "elevation": 31.46,
 		"light_size": 0.0, "direct_specular": 1.0, "hdri_intensity": 0.72}},

@@ -186,7 +186,7 @@ func _ready() -> void:
 	_fill_light = _auxiliary_light(FILL_LIGHT_ROTATION, 0.30)
 	_rim_light = _auxiliary_light(RIM_LIGHT_ROTATION, 0.15)
 	_guide_fill = OmniLight3D.new()
-	_guide_fill.light_color = Color(0.78, 0.87, 1.0)
+	_guide_fill.light_color = Color(0.84, 0.90, 1.0)
 	_guide_fill.omni_range = 4.0
 	_guide_fill.position = Vector3(-0.9, 0.25, 0.85)
 	_guide_fill.hide()
@@ -1006,7 +1006,7 @@ func sky_mode(index: int) -> void:
 	if index == 0:
 		sunlight.light_color = PORTRAIT_KEY_COLOR if _portrait_light else Color.WHITE
 	elif index == GUIDE_STUDIO_MODE:
-		sunlight.light_color = Color(1.0, 0.96, 0.90)
+		sunlight.light_color = Color(1.0, 0.96, 0.91)
 	elif index == GUIDE_OUTDOOR_MODE:
 		sunlight.light_color = Color(1.0, 0.94, 0.82)
 	else:
@@ -1021,26 +1021,26 @@ func _set_guide_environment(index: int) -> void:
 	if guide:
 		if not _guide_sky:
 			_guide_sky = ProceduralSkyMaterial.new()
-			_guide_sky.ground_bottom_color = Color(0.08, 0.09, 0.11)
-			_guide_sky.ground_horizon_color = Color(0.18, 0.19, 0.22)
-		_guide_sky.sky_top_color = Color(0.09, 0.27, 0.66) if outdoor else Color(0.14, 0.16, 0.21)
-		_guide_sky.sky_horizon_color = Color(0.45, 0.65, 0.88) if outdoor else Color(0.24, 0.26, 0.30)
-	environment.ambient_light_sky_contribution = 0.65 if guide else 1.0
-	environment.ambient_light_color = Color(0.45, 0.43, 0.40) if guide else Color("#bfc7d7")
-	environment.tonemap_exposure = 1.05 if guide else 1.0
+			_guide_sky.ground_bottom_color = Color(0.16, 0.17, 0.19)
+			_guide_sky.ground_horizon_color = Color(0.25, 0.26, 0.29)
+		_guide_sky.sky_top_color = Color(0.09, 0.27, 0.66) if outdoor else Color(0.24, 0.26, 0.29)
+		_guide_sky.sky_horizon_color = Color(0.45, 0.65, 0.88) if outdoor else Color(0.30, 0.32, 0.35)
+	environment.ambient_light_sky_contribution = 0.75 if guide else 1.0
+	environment.ambient_light_color = Color(0.48, 0.46, 0.44) if guide else Color("#bfc7d7")
+	environment.tonemap_exposure = 1.0
 	environment.tonemap_white = 6.0 if guide else 1.0
 	environment.ssao_enabled = guide
-	environment.ssao_radius = 0.06 if guide else 1.0
-	environment.ssao_intensity = 0.95 if guide else 2.0
+	environment.ssao_radius = 0.05 if guide else 1.0
+	environment.ssao_intensity = 0.75 if guide else 2.0
 	environment.adjustment_enabled = guide
-	environment.adjustment_contrast = 1.05 if guide else 1.0
-	environment.adjustment_saturation = 1.04 if guide else 1.0
-	sunlight.shadow_opacity = 0.76 if guide else 1.0
-	sunlight.shadow_bias = 0.006 if guide else 0.1
-	sunlight.shadow_normal_bias = 0.30 if guide else 2.0
+	environment.adjustment_contrast = 1.02 if guide else 1.0
+	environment.adjustment_saturation = 1.02 if guide else 1.0
+	sunlight.shadow_opacity = 0.72 if guide else 1.0
+	sunlight.shadow_bias = 0.008 if guide else 0.1
+	sunlight.shadow_normal_bias = 0.35 if guide else 2.0
 	sunlight.directional_shadow_max_distance = 3.5 if guide else 100.0
 	_rim_light.rotation_degrees = RIM_LIGHT_ROTATION
-	_rim_light.light_color = Color(1.0, 0.87, 0.72) if guide else Color.WHITE
+	_rim_light.light_color = Color(1.0, 0.90, 0.78) if guide else Color.WHITE
 	light_enabled(sunlight.visible)
 	_update_camera()
 
