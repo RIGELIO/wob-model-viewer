@@ -7,6 +7,7 @@ const Stability = preload("res://stability.gd")
 const SceneDetailPoints = preload("res://tools/scene_detail_points.gd")
 const MaterialInspector = preload("res://material_inspector.gd")
 const ObjectInfo = preload("res://object_info.gd")
+const InfoCli = preload("res://tools/info_cli.gd")
 const ViewerTerminal = preload("res://viewer_terminal.gd")
 const Tutorial = preload("res://tutorial.gd")
 const BlendMaterials = preload("res://tools/blend_materials.gd")
@@ -1477,6 +1478,11 @@ func _start_viewer() -> void:
 		splash.add_child(artwork)
 		await get_tree().create_timer(0.85).timeout
 		splash.queue_free()
+	var arguments := OS.get_cmdline_user_args()
+	if InfoCli.requested(arguments):
+		get_tree().quit(await InfoCli.run(self, arguments))
+		return
+	await _process_arguments()
 
 
 func _make_loading_mask() -> void:
