@@ -76,6 +76,12 @@ U texturovaného materiálu první změna základní barvy zapne **Plnou barvu**
 3. **Model → Editor pohybu** umožňuje vybírat klouby, zkoušet úpravy a připínat značky ke kostem. **Analyzovat pohyb** hledá problémy s kontaktem chodidel, skoky rotací a návazností při opakování. Výběr nálezu nastaví čas přehrávání.
 4. Chceš-li GIF, nastav **Model → Rozsah animace**, FPS a rozlišení a použij **Export animace GIF**. Export používá vlastní interval. Přiložený kodér `wob-gif` nebo `wob-gif.exe` ponech vedle programu.
 
+## Body, oblasti a komentáře
+
+V aktuální vývojové verzi otevři ve stromu **Scéna → Body → Přidat vlastní bod**. Klikni na povrch pro jeden bod nebo tažením vyznač oblast a přidej název a komentář. Kliknutím na položku se zobrazí uložený detail s úhlem pohledu, natočením modelu a položením kamery. U animovaného modelu se obnoví také vybraný klip a čas. Pravým tlačítkem upravíš název či komentář nebo položku odstraníš. Body uložíš spolu s relací `.wobview`.
+
+V záložce **Hlava** zvol **Pouze oči**, **Pouze ústa** nebo **Pouze zuby**. Filtr používá názvy sítí a povrchů. U slité geometrie s jediným společným materiálem potřebuje Viewer nejprve označené části. **Rentgen kostry** zobrazí existující kosti přes povrch modelu. [Plán dalších nástrojů Hlava](head-workspace.md)
+
 ## Vytvoření kostry a animace
 
 U modelu bez kostry otevři **Model → Kostra a animace…**. Model můžeš přetáhnout z disku do 3D pohledu.

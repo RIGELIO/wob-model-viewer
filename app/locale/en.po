@@ -1254,3 +1254,63 @@ msgstr "Head"
 
 msgid "Připravujeme nástroje pro vlasy, obočí, řasy, vousy a mimiku."
 msgstr "Tools for hair, eyebrows, eyelashes, facial hair and expressions are in preparation."
+
+msgid "Přidat vlastní bod…"
+msgstr "Add custom point…"
+
+msgid "Přidat vlastní bod"
+msgstr "Add custom point"
+
+msgid "Název bodu"
+msgstr "Point name"
+
+msgid "Přidej komentář…"
+msgstr "Leave a comment…"
+
+msgid "Relace už obsahuje nejvyšší počet bodů (%d)."
+msgstr "The session has reached the point limit (%d)."
+
+msgid "Klikni na povrch nebo tažením vyznač oblast. Esc zruší označování."
+msgstr "Click a surface or drag to mark an area. Press Esc to cancel."
+
+msgid "Klikni nebo vyznač oblast na viditelné síti modelu."
+msgstr "Click or mark an area on a visible mesh."
+
+msgid "Bod %d"
+msgstr "Point %d"
+
+msgid "Nejvýše %d znaků."
+msgstr "Up to %d characters."
+
+msgid "Upravit bod"
+msgstr "Edit point"
+
+msgid "Zobrazit detail"
+msgstr "Focus detail"
+
+msgid "Odstranit bod"
+msgstr "Remove point"
+
+msgid "Označování zrušeno."
+msgstr "Marking cancelled."
+
+msgid "Celý model"
+msgstr "Whole model"
+
+msgid "Pouze oči"
+msgstr "Eyes only"
+
+msgid "Pouze ústa"
+msgstr "Mouth only"
+
+msgid "Pouze zuby"
+msgstr "Teeth only"
+
+msgid "Rentgen kostry"
+msgstr "Skeleton X-ray"
+
+msgid "Tuto část nelze v modelu oddělit podle názvů sítí a materiálů."
+msgstr "This part could not be separated using the model's mesh and material names."
+
+msgid "Bod uložen v relaci. Ulož relaci pro zachování komentáře."
+msgstr "Point added to the session. Save the session to keep the comment."
