@@ -49,6 +49,7 @@ func setup(target: Control, rig: RigEditor) -> void:
 	var choose := HBoxContainer.new()
 	add_child(choose)
 	_preset = OptionButton.new()
+	_preset.fit_to_longest_item = false
 	_preset.size_flags_horizontal = SIZE_EXPAND_FILL
 	choose.add_child(_preset)
 	for index in range(PRESETS.size()):
@@ -58,6 +59,8 @@ func setup(target: Control, rig: RigEditor) -> void:
 	var clips_row := HBoxContainer.new()
 	add_child(clips_row)
 	_clips = OptionButton.new()
+	_clips.fit_to_longest_item = false
+	_clips.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_clips.size_flags_horizontal = SIZE_EXPAND_FILL
 	_clips.item_selected.connect(func(index: int):
 		editor.choose_clip(index - 1)

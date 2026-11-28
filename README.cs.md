@@ -1,6 +1,6 @@
 # WoB Model Viewer
 
-[English guide](README.md) · [Podrobný tutoriál](docs/tutorial.cs.md) · [AI a PowerShell](docs/ai-powershell.cs.md) · [Wars of Bohemia](https://warsofbohemia.com/)
+[English guide](README.md) · [Podrobný tutoriál](docs/tutorial.cs.md) · [AI a PowerShell](docs/ai-powershell.cs.md) · [Podpořit vývoj](docs/support.md) · [Wars of Bohemia](https://warsofbohemia.com/)
 
 Offline desktopový prohlížeč GLB, glTF, FBX, OBJ, STL a 3MF pro kontrolu geometrie, materiálů a animací. Podporuje původní shadery postav a sdílené atlasy Wars of Bohemia.
 

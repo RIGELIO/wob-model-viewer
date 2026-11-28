@@ -5,6 +5,22 @@ const RigClip = preload("res://tools/rig_clip.gd")
 const RigMotion = preload("res://tools/rig_motion.gd")
 
 
+class ExportCredit extends GLTFDocumentExtension:
+	func _export_post(state: GLTFState) -> Error:
+		var json := state.json
+		var asset: Dictionary = json["asset"]
+		var extras: Dictionary = asset.get("extras", {})
+		extras["wobModelViewer"] = {
+			"exportedWith": "WoB Model Viewer",
+			"studio": "RIGELIO Studio",
+			"version": str(ProjectSettings.get_setting("application/config/version")),
+		}
+		asset["extras"] = extras
+		json["asset"] = asset
+		state.json = json
+		return OK
+
+
 static func save(preview: Node3D, path: String, source_path: String,
 		with_motion := false, authored: Array[Dictionary] = []) -> Error:
 	var target := _absolute_path(path)
@@ -30,11 +46,14 @@ static func save(preview: Node3D, path: String, source_path: String,
 	var document := GLTFDocument.new()
 	document.root_node_mode = GLTFDocument.ROOT_NODE_MODE_KEEP_ROOT
 	var state := GLTFState.new()
+	var credit := ExportCredit.new()
+	GLTFDocument.register_gltf_document_extension(credit)
 	var result := document.append_from_scene(snapshot, state)
 	var bytes := PackedByteArray()
 	if result == OK:
 		# A buffer guarantees that the export has no external texture or BIN sidecars.
 		bytes = document.generate_buffer(state)
+	GLTFDocument.unregister_gltf_document_extension(credit)
 	snapshot.free()
 	if result != OK:
 		return result

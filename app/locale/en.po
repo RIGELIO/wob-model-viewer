@@ -1242,3 +1242,15 @@ msgstr "Source scene → temporary GLB preview"
 
 msgid "Převod Blenderu zrušen."
 msgstr "Blender conversion cancelled."
+
+msgid "Podpořit vývoj…"
+msgstr "Support development…"
+
+msgid "Stránku podpory nelze otevřít."
+msgstr "Could not open the support page."
+
+msgid "Hlava"
+msgstr "Head"
+
+msgid "Připravujeme nástroje pro vlasy, obočí, řasy, vousy a mimiku."
+msgstr "Tools for hair, eyebrows, eyelashes, facial hair and expressions are in preparation."
