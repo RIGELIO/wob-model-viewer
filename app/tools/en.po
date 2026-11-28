@@ -521,3 +521,60 @@ msgstr "AI returned an invalid clip. Try a shorter prompt or specific joints."
 
 msgid "Klip přehraješ a klíče upravíš na časové ose dole."
 msgstr "Play the clip and edit keys on the timeline below."
+
+msgid "Návrhy pohybu pomocí AI"
+msgstr "AI motion proposals"
+
+msgid "Návrh pomocí AI"
+msgstr "AI motion proposal"
+
+msgid "Animátor"
+msgstr "Animator"
+
+msgid "Navrhne nový klip podle zadání a vybere případnou předlohu."
+msgstr "Proposes a new clip from the prompt and picks a preset when useful."
+
+msgid "Korektor klipu"
+msgstr "Clip editor"
+
+msgid "Navrhne přirozenější načasování a rotace pro vybraný klip."
+msgstr "Suggests more natural timing and rotations for the selected clip."
+
+msgid "Kontrola smyčky"
+msgstr "Loop editor"
+
+msgid "Připraví upravený klip s plynulejší návazností začátku a konce."
+msgstr "Proposes an edited clip with a smoother transition between the end and start."
+
+msgid "Povolit použití vybraného klipu"
+msgstr "Allow the selected clip"
+
+msgid "Přístup: zadání, názvy kloubů a povolené předlohy. Vybraný klip se připojí jen s tvým souhlasem."
+msgstr "Access: prompt, joint names and allowed presets. The selected clip is included only with your permission."
+
+msgid "Nástroje: návrh předlohy, délky, smyčky a rotačních klíčů. Výstup Viewer ověří a otevře jako samostatný klip."
+msgstr "Tools: propose a preset, duration, loop and rotation keys. Viewer validates the output and opens it as a separate clip."
+
+msgid "Přístup k souborům a spouštění příkazů: žádný."
+msgstr "File access and command execution: none."
+
+msgid "Vytvořit návrh pohybu"
+msgstr "Create motion proposal"
+
+msgid "Otevři model bez kostry a zapni zkušební pózu v nástrojích kostry."
+msgstr "Open an unrigged model and start a test pose in the rig tools."
+
+msgid "Pro návrh pohybu nejprve ukonči úpravu vah."
+msgstr "Exit weight editing before proposing motion."
+
+msgid "Zapni lokální AI. V Ollamě musí být stažený model qwen3:4b."
+msgstr "Enable local AI. Download qwen3:4b in Ollama first."
+
+msgid "Vyber klip a povol jeho použití pro tuto úlohu."
+msgstr "Select a clip and allow this role to use it."
+
+msgid "Vybraný klip má příliš mnoho klíčů pro místní AI."
+msgstr "The selected clip has too many keys for local AI."
+
+msgid "Návrh přidán. Klip si můžeš přehrát na časové ose dole."
+msgstr "Proposal added. Play the clip on the timeline below."

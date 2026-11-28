@@ -8,6 +8,14 @@ const LOCAL_API := "http://127.0.0.1:11434/api/chat"
 const LOCAL_MODEL := "qwen3:4b"
 const PRESETS := ["Prázdný klip", "Klid", "Chůze", "Běh / klus", "Dřep", "Skok"]
 const DURATIONS := [2.0, 2.4, 1.08, 0.68, 1.6, 1.15]
+const ROLES := [
+	{"name": "Animátor", "summary": "Navrhne nový klip podle zadání a vybere případnou předlohu.",
+		"system": "You are a character animator. Translate the user's motion brief into a new clip. Use an available base motion if it matches the request. Add only the joint rotation keys needed to express the action."},
+	{"name": "Korektor klipu", "summary": "Navrhne přirozenější načasování a rotace pro vybraný klip.",
+		"system": "You are a motion editor. Propose an edited copy of the supplied clip. Preserve its intent, duration and unaffected keys unless the user's brief explicitly requests a change. Correct exaggerated rotations and abrupt changes."},
+	{"name": "Kontrola smyčky", "summary": "Připraví upravený klip s plynulejší návazností začátku a konce.",
+		"system": "You are a loop animation editor. Propose an edited looping copy of the supplied clip. Align the beginning and end, preserve the motion between them where possible, and minimize sudden changes across the seam. Set loop to true."},
+]
 
 var editor: RigEditor
 var viewer: Control
@@ -22,8 +30,14 @@ var _loop: CheckButton
 var _delete_clip: Button
 var _ai: CheckButton
 var _prompt: Button
+var _prompt_text: TextEdit
+var _ai_status: Label
+var _role: OptionButton
+var _role_summary: Label
+var _include_clip: CheckButton
 var _request: HTTPRequest
 var _import: FileDialog
+var _approved_clip := -1
 var _pending_preview := 0
 var _pending_rig: PackedStringArray
 
@@ -83,23 +97,8 @@ func setup(target: Control, rig: RigEditor) -> void:
 		_import.current_dir = viewer._path.get_base_dir()
 		_import.popup_centered_ratio(0.60)
 	)
-	_ai = CheckButton.new()
-	_ai.text = tr("Lokální AI · Qwen3 4B")
-	_ai.tooltip_text = tr("Vyžaduje místní Ollamu a stažený model qwen3:4b.")
-	_ai.toggled.connect(func(enabled: bool):
-		if not enabled:
-			_cancel_request()
-		refresh()
-	)
-	add_child(_ai)
-	_prompt = _button(self, "Navrhnout pohyb ze zadání…", _show_prompt)
-	_prompt.tooltip_text = tr("Generovat přes místní Ollamu.")
-	_request = HTTPRequest.new()
-	_request.max_redirects = 0
-	_request.timeout = 120.0
-	_request.body_size_limit = RigClip.MAX_BYTES
-	_request.request_completed.connect(_receive_motion)
-	add_child(_request)
+	_button(self, "Návrh pomocí AI", viewer._show_ai_tab)
+	_make_ai_controls(viewer._ai_panel)
 	editor.clips_changed.connect(refresh)
 	editor.preview_changed.connect(refresh)
 	editor.timeline_changed.connect(_refresh_timeline)
@@ -121,8 +120,7 @@ func refresh() -> void:
 	for clip: Dictionary in editor.draft_clips():
 		_clips.add_item(clip.name)
 	_clips.select(editor.active_clip + 1)
-	_prompt.visible = _ai.button_pressed
-	_prompt.disabled = _pending_preview != 0
+	_refresh_ai_controls()
 	_refresh_timeline()
 
 
@@ -237,51 +235,127 @@ func _confirm_delete() -> void:
 	dialog.popup_centered()
 
 
-func _show_prompt() -> void:
-	var dialog := _dialog("Navrhnout pohyb ze zadání…")
-	var fields := VBoxContainer.new()
-	dialog.add_child(fields)
-	var info := Label.new()
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.text = tr("Do místní Ollamy odešlu zadání, názvy kloubů a schéma klipu. Návrh se otevře v náhledu.")
-	fields.add_child(info)
-	var prompt := TextEdit.new()
-	prompt.custom_minimum_size.y = 105
-	prompt.placeholder_text = tr("Například: Pokrč kolena, zvedni pravou ruku a vrať se do klidu.")
-	fields.add_child(prompt)
-	var preview_id := _preview_id()
-	dialog.confirmed.connect(func():
-		if _preview_id() == preview_id:
-			_generate(prompt.text.strip_edges())
+func _make_ai_controls(panel: VBoxContainer) -> void:
+	_ai = CheckButton.new()
+	_ai.text = "Lokální AI · Qwen3 4B"
+	_ai.tooltip_text = "Vyžaduje místní Ollamu a stažený model qwen3:4b."
+	_ai.toggled.connect(func(enabled: bool):
+		if not enabled:
+			_cancel_request()
+		_refresh_ai_controls()
 	)
-	dialog.popup_centered(Vector2i(420, 200))
-	prompt.grab_focus()
+	panel.add_child(_ai)
+	_role = OptionButton.new()
+	for role: Dictionary in ROLES:
+		_role.add_item(tr(role.name))
+	_role.item_selected.connect(func(_index: int): _refresh_ai_controls())
+	panel.add_child(_role)
+	_role_summary = _ai_label(panel, "")
+	_prompt_text = TextEdit.new()
+	_prompt_text.custom_minimum_size.y = 150
+	_prompt_text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	_prompt_text.placeholder_text = "Například: Pokrč kolena, zvedni pravou ruku a vrať se do klidu."
+	_prompt_text.text_changed.connect(_refresh_ai_controls)
+	panel.add_child(_prompt_text)
+	_include_clip = CheckButton.new()
+	_include_clip.text = "Povolit použití vybraného klipu"
+	_include_clip.toggled.connect(func(enabled: bool):
+		_approved_clip = editor.active_clip if enabled else -1
+		if not enabled:
+			_cancel_request()
+		_refresh_ai_controls()
+	)
+	panel.add_child(_include_clip)
+	_ai_label(panel, "Přístup: zadání, názvy kloubů a povolené předlohy. Vybraný klip se připojí jen s tvým souhlasem.")
+	_ai_label(panel, "Nástroje: návrh předlohy, délky, smyčky a rotačních klíčů. Výstup Viewer ověří a otevře jako samostatný klip.")
+	_ai_label(panel, "Přístup k souborům a spouštění příkazů: žádný.")
+	_prompt = _button(panel, "Vytvořit návrh pohybu", func(): _generate(_prompt_text.text.strip_edges()))
+	_button(panel, "Kostra a animace…", func():
+		viewer._animation_tools._dispatch(viewer._animation_tools.Action.RIG)
+	)
+	_ai_status = _ai_label(panel, "")
+	_request = HTTPRequest.new()
+	_request.max_redirects = 0
+	_request.timeout = 120.0
+	_request.body_size_limit = RigClip.MAX_BYTES
+	_request.request_completed.connect(_receive_motion)
+	add_child(_request)
+
+
+func _ai_label(panel: VBoxContainer, message: String) -> Label:
+	var label := Label.new()
+	label.text = message
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.modulate = Color("#c8b9a4")
+	panel.add_child(label)
+	return label
+
+
+func _refresh_ai_controls() -> void:
+	var clip_selected := not editor.current_authored_clip().is_empty()
+	var requires_clip := _role.selected != 0
+	_role_summary.text = tr(ROLES[_role.selected].summary)
+	_include_clip.visible = requires_clip or clip_selected
+	_include_clip.disabled = not clip_selected
+	if not clip_selected or _approved_clip != editor.active_clip:
+		if _include_clip.button_pressed:
+			_cancel_request()
+		_include_clip.set_pressed_no_signal(false)
+		_approved_clip = -1
+	var prompt := _prompt_text.text.strip_edges()
+	_prompt.disabled = not _ai.button_pressed or not editor.has_skin_preview() or editor.weight_mode \
+		or _pending_preview != 0 or prompt.is_empty() or prompt.length() > 1500 \
+		or (requires_clip and not _include_clip.button_pressed)
+	if _pending_preview != 0:
+		_ai_status.text = "Ollama připravuje návrh pohybu…"
+	elif not editor.has_skin_preview():
+		_ai_status.text = "Otevři model bez kostry a zapni zkušební pózu v nástrojích kostry."
+	elif editor.weight_mode:
+		_ai_status.text = "Pro návrh pohybu nejprve ukonči úpravu vah."
+	elif not _ai.button_pressed:
+		_ai_status.text = "Zapni lokální AI. V Ollamě musí být stažený model qwen3:4b."
+	elif requires_clip and not _include_clip.button_pressed:
+		_ai_status.text = "Vyber klip a povol jeho použití pro tuto úlohu."
+	elif prompt.length() > 1500:
+		_ai_status.text = "Zadání musí obsahovat 1 až 1500 znaků."
+	else:
+		_ai_status.text = ""
 
 
 func _generate(prompt: String) -> void:
-	if not _ai.button_pressed or _pending_preview != 0 or _preview_id() == 0:
+	if not _ai.button_pressed or _pending_preview != 0 or _preview_id() == 0 or editor.weight_mode:
 		return
 	if prompt.is_empty() or prompt.length() > 1500:
 		viewer._feedback(tr("Zadání musí obsahovat 1 až 1500 znaků."), true)
 		return
-	var bones: PackedStringArray = editor.joint_names()
+	var context := editor.current_authored_clip() if _include_clip.button_pressed and _approved_clip == editor.active_clip else {}
+	if _role.selected != 0 and context.is_empty():
+		return
+	if JSON.stringify(context).to_utf8_buffer().size() > 12000:
+		viewer._feedback(tr("Vybraný klip má příliš mnoho klíčů pro místní AI."), true)
+		return
+	var bones := editor.joint_names()
 	var bases := []
 	for base: String in RigClip.BASES:
 		if editor.supports_clip_base(base):
 			bases.append(base)
 	var schema := _schema(bones, bases)
-	var instructions := "Return only JSON for a single user-editable animation clip. Use local rotation offsets in degrees, X/Y/Z. Time is in seconds at 30 fps, within duration. Keep angles realistic. Unique key per bone per frame. The base animation runs for the clip duration. For a loop finish in the initial pose. Choose a short name without path characters. Schema: " + JSON.stringify(schema)
+	var instructions: String = ROLES[_role.selected].system
+	instructions += " Your only available operation is to return one JSON animation proposal. The host validates it and opens it for human review. Use local rotation offsets in X/Y/Z degrees and times in seconds at 30 fps. Use at most one key per joint per frame and finish a loop at its initial pose. Choose a short name without path characters. Schema: " + JSON.stringify(schema)
+	var brief := {"request": prompt}
+	if not context.is_empty():
+		brief["selected_clip"] = context
 	var data := {"model": LOCAL_MODEL, "stream": false, "think": false, "format": schema,
-		"options": {"temperature": 0.15, "num_predict": 2400},
-		"messages": [{"role": "system", "content": instructions}, {"role": "user", "content": prompt}]}
+		"options": {"temperature": 0.15, "num_predict": 2400, "num_ctx": 8192},
+		"messages": [{"role": "system", "content": instructions}, {"role": "user", "content": JSON.stringify(brief)}]}
 	_pending_preview = _preview_id()
 	_pending_rig = bones
 	if _request.request(LOCAL_API, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(data)) != OK:
 		_cancel_request()
+		_refresh_ai_controls()
 		viewer._feedback(tr("Nelze se spojit s místní Ollamou."), true)
 		return
-	_prompt.disabled = true
-	viewer._feedback(tr("Ollama připravuje návrh pohybu…"))
+	_refresh_ai_controls()
 
 
 func _receive_motion(result: int, code: int, _headers: PackedStringArray, bytes: PackedByteArray) -> void:
@@ -289,7 +363,7 @@ func _receive_motion(result: int, code: int, _headers: PackedStringArray, bytes:
 		and _ai.button_pressed and _pending_rig == editor.joint_names()
 	_pending_preview = 0
 	_pending_rig = PackedStringArray()
-	_prompt.disabled = false
+	_refresh_ai_controls()
 	if not applicable:
 		return
 	if code == 404:
@@ -303,6 +377,8 @@ func _receive_motion(result: int, code: int, _headers: PackedStringArray, bytes:
 	var content: Variant = message.get("content") if message is Dictionary else null
 	if not content is String or not _import_json(content):
 		viewer._feedback(tr("AI vrátila neplatný klip. Zkus kratší zadání nebo konkrétní klouby."), true)
+	else:
+		_ai_status.text = "Návrh přidán. Klip si můžeš přehrát na časové ose dole."
 
 
 func _cancel_request() -> void:

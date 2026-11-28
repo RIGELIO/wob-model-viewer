@@ -302,7 +302,10 @@ var _lighting_section: VBoxContainer
 var _material_page: VBoxContainer
 var _lighting_page: VBoxContainer
 var _inspector_tabs: Array[Button]
+enum InspectorTab { MATERIAL, LIGHTING, AI, INFO }
+
 var _info_panel: VBoxContainer
+var _ai_panel: VBoxContainer
 var _info_text: TextEdit
 var _info_report := ObjectInfo.new()
 var _info_export_dialog: FileDialog
@@ -1086,7 +1089,7 @@ func _scene_context_action(action: int, kind: String, data: Variant) -> void:
 	match action:
 		SceneOutline.Action.INFO:
 			focus_inspector(_material_section)
-			_select_inspector_tab(2)
+			_select_inspector_tab(InspectorTab.INFO)
 		SceneOutline.Action.EDIT:
 			match kind:
 				"model": _choose_viewport_tool(1)
@@ -1452,19 +1455,23 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	column.add_child(tabs)
 	var group := ButtonGroup.new()
 	var active := UiGlyphs.active_tab()
-	for index in 3:
+	for index in 4:
 		var tab := Button.new()
-		tab.text = ["Materiál", "Osvětlení", ""][index]
-		tab.icon = UiGlyphs.texture(["layers", "sun", "info"][index], GOLD, 23)
-		if index == 2:
+		tab.text = ["Materiál", "Osvětlení", "AI", ""][index]
+		if index != InspectorTab.AI:
+			tab.icon = UiGlyphs.texture(["layers", "sun", "", "info"][index], GOLD, 23)
+		if index == InspectorTab.INFO:
 			tab.custom_minimum_size.x = 52.0
 			tab.tooltip_text = tr("Informace o objektu")
 			tab.accessibility_name = tr("Informace o objektu")
 			tab.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		elif index == InspectorTab.AI:
+			tab.custom_minimum_size.x = 43.0
+			tab.tooltip_text = "Návrhy pohybu pomocí AI"
 		else:
 			tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			tab.size_flags_horizontal = SIZE_EXPAND_FILL
-		tab.size_flags_stretch_ratio = 0.76 if index == 0 else 1.0
+		tab.size_flags_stretch_ratio = 0.76 if index == InspectorTab.MATERIAL else 1.0
 		tab.toggle_mode = true
 		tab.button_group = group
 		tab.add_theme_font_size_override("font_size", 16)
@@ -1477,7 +1484,16 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 		tab.pressed.connect(func(): _select_inspector_tab(index))
 		_inspector_tabs.append(tab)
 		tabs.add_child(tab)
-	_inspector_tabs[0].set_pressed_no_signal(true)
+	_inspector_tabs[InspectorTab.MATERIAL].set_pressed_no_signal(true)
+	var ai_scroll := ScrollContainer.new()
+	ai_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ai_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	ai_scroll.hide()
+	column.add_child(ai_scroll)
+	_ai_panel = VBoxContainer.new()
+	_ai_panel.size_flags_horizontal = SIZE_EXPAND_FILL
+	_ai_panel.add_theme_constant_override("separation", 9)
+	ai_scroll.add_child(_ai_panel)
 	_info_panel = VBoxContainer.new()
 	_info_panel.size_flags_vertical = SIZE_EXPAND_FILL
 	column.add_child(_info_panel)
@@ -1784,14 +1800,21 @@ func focus_inspector(control: Control) -> void:
 
 func _select_inspector_tab(index: int) -> void:
 	_inspector_tabs[index].set_pressed_no_signal(true)
-	_info_panel.visible = index == 2
-	_inspector_scroll.visible = index != 2
-	if index == 2:
+	_info_panel.visible = index == InspectorTab.INFO
+	(_ai_panel.get_parent() as Control).visible = index == InspectorTab.AI
+	_inspector_scroll.visible = index in [InspectorTab.MATERIAL, InspectorTab.LIGHTING]
+	if index == InspectorTab.INFO:
 		_refresh_object_info()
 		return
 	_material_page.visible = index == 0
 	_lighting_page.visible = index == 1
 	_inspector_scroll.scroll_vertical = 0
+
+
+func _show_ai_tab() -> void:
+	if _inspector_panel.mode != PanelMode.PINNED:
+		_set_panel_mode(_inspector_panel, PanelMode.PINNED, false)
+	_select_inspector_tab(InspectorTab.AI)
 
 
 func _refresh_object_info() -> void:
@@ -3055,8 +3078,8 @@ func _change_locale(index: int) -> void:
 	_refresh_panel_handle(_toolbar_panel)
 	_refresh_panel_handle(_inspector_panel)
 	_refresh_cut()
-	_inspector_tabs[2].tooltip_text = tr("Informace o objektu")
-	_inspector_tabs[2].accessibility_name = tr("Informace o objektu")
+	_inspector_tabs[InspectorTab.INFO].tooltip_text = tr("Informace o objektu")
+	_inspector_tabs[InspectorTab.INFO].accessibility_name = tr("Informace o objektu")
 	_refresh_object_info()
 	if stage.model:
 		var row := _parts.get_selected()
