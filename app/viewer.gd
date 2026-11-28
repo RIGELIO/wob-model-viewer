@@ -316,6 +316,10 @@ var _rig_page: VBoxContainer
 var _lighting_page: VBoxContainer
 var _inspector_tabs: Array[Button]
 enum InspectorTab { MATERIAL, LIGHTING, HEAD, RIG, AI, INFO }
+const INSPECTOR_TAB_LABELS := ["Materiál", "Osvětlení", "Hlava", "Kostra a animace…",
+	"Návrhy pohybu pomocí AI", "Informace o objektu"]
+const INSPECTOR_TAB_ICONS = preload("res://art/inspector-tabs.png")
+const INSPECTOR_ICON_SIZE := 24
 
 var _info_panel: VBoxContainer
 var _ai_panel: VBoxContainer
@@ -1576,37 +1580,24 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	var active := UiGlyphs.active_tab()
 	active.set_content_margin(SIDE_LEFT, 5.0)
 	active.set_content_margin(SIDE_RIGHT, 5.0)
-	var titles := ["Materiál", "Osvětlení", "", "", "", ""]
-	var icons := ["layers", "sun", "head", "bone", "robot", "info"]
-	var labels := {
-		InspectorTab.HEAD: "Hlava",
-		InspectorTab.RIG: "Kostra a animace…",
-		InspectorTab.AI: "Návrhy pohybu pomocí AI",
-		InspectorTab.INFO: "Informace o objektu",
-	}
-	for index in titles.size():
+	for index in INSPECTOR_TAB_LABELS.size():
 		var tab := Button.new()
-		tab.text = titles[index]
-		tab.icon = UiGlyphs.texture(icons[index], GOLD, 20)
-		if labels.has(index):
-			tab.custom_minimum_size.x = 38.0
-			var label := tr(labels[index])
-			tab.tooltip_text = label
-			tab.accessibility_name = label
-			tab.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		else:
-			tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			tab.size_flags_horizontal = SIZE_EXPAND_FILL
-		tab.size_flags_stretch_ratio = 0.76 if index == InspectorTab.MATERIAL else 1.0
+		var icon := AtlasTexture.new()
+		icon.atlas = INSPECTOR_TAB_ICONS
+		icon.region = Rect2(index * INSPECTOR_ICON_SIZE, 0, INSPECTOR_ICON_SIZE, INSPECTOR_ICON_SIZE)
+		icon.filter_clip = true
+		tab.icon = icon
+		var label := tr(INSPECTOR_TAB_LABELS[index])
+		tab.tooltip_text = label
+		tab.accessibility_name = label
+		tab.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tab.size_flags_horizontal = SIZE_EXPAND_FILL
 		tab.toggle_mode = true
 		tab.button_group = group
-		tab.add_theme_font_size_override("font_size", 15)
-		tab.add_theme_constant_override("h_separation", 6)
 		tab.add_theme_stylebox_override("normal", _box(INK, BORDER, 1, 5))
 		tab.add_theme_stylebox_override("hover", _box(Color("#282522"), BORDER, 1, 5))
 		tab.add_theme_stylebox_override("pressed", active)
 		tab.add_theme_stylebox_override("hover_pressed", active)
-		tab.add_theme_color_override("font_pressed_color", Color("#eed398"))
 		if index == InspectorTab.RIG:
 			tab.disabled = true
 			tab.pressed.connect(func(): _animation_tools.open_rig_inspector())
@@ -1961,7 +1952,8 @@ func focus_inspector(control: Control) -> void:
 
 
 func _select_inspector_tab(index: int) -> void:
-	_inspector_tabs[index].set_pressed_no_signal(true)
+	for tab_index in _inspector_tabs.size():
+		_inspector_tabs[tab_index].set_pressed_no_signal(tab_index == index)
 	_info_panel.visible = index == InspectorTab.INFO
 	(_ai_panel.get_parent() as Control).visible = index == InspectorTab.AI
 	_inspector_scroll.visible = index in [InspectorTab.MATERIAL, InspectorTab.HEAD, InspectorTab.RIG, InspectorTab.LIGHTING]
@@ -3354,16 +3346,12 @@ func _change_locale(index: int) -> void:
 	_refresh_panel_handle(_toolbar_panel)
 	_refresh_panel_handle(_inspector_panel)
 	_refresh_cut()
-	_inspector_tabs[InspectorTab.HEAD].tooltip_text = tr("Hlava")
-	_inspector_tabs[InspectorTab.HEAD].accessibility_name = tr("Hlava")
+	for tab_index in _inspector_tabs.size():
+		var label := tr(INSPECTOR_TAB_LABELS[tab_index])
+		_inspector_tabs[tab_index].tooltip_text = label
+		_inspector_tabs[tab_index].accessibility_name = label
 	for item in _head_filter.item_count:
 		_head_filter.set_item_text(item, tr(["Celý model", "Pouze oči", "Pouze ústa", "Pouze zuby"][item]))
-	_inspector_tabs[InspectorTab.RIG].tooltip_text = tr("Kostra a animace…")
-	_inspector_tabs[InspectorTab.RIG].accessibility_name = tr("Kostra a animace…")
-	_inspector_tabs[InspectorTab.AI].tooltip_text = tr("Návrhy pohybu pomocí AI")
-	_inspector_tabs[InspectorTab.AI].accessibility_name = tr("Návrhy pohybu pomocí AI")
-	_inspector_tabs[InspectorTab.INFO].tooltip_text = tr("Informace o objektu")
-	_inspector_tabs[InspectorTab.INFO].accessibility_name = tr("Informace o objektu")
 	_refresh_object_info()
 	if stage.model:
 		var row := _parts.get_selected()
