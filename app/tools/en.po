@@ -318,6 +318,36 @@ msgstr "%s · %.3f–%.3f s · %d FPS · %d findings"
 msgid "Kostra a animace…"
 msgstr "Rig & Animation…"
 
+msgid "Vyber klip s animací kostry a otevři editor pohybu."
+msgstr "Select a skeletal animation clip and open the motion editor."
+
+msgid "Vyber šablonu nebo usaď kostru podle bodů."
+msgstr "Choose a template or fit a rig using landmarks."
+
+msgid "Prázdná"
+msgstr "Empty"
+
+msgid "Člověk podle bodů"
+msgstr "Human landmarks"
+
+msgid "Čtyřnožec podle bodů"
+msgstr "Quadruped landmarks"
+
+msgid "Označ body přímo na modelu."
+msgstr "Mark the points on the model."
+
+msgid "2  Klouby a váhy"
+msgstr "2  Joints and weights"
+
+msgid "Posun kostry"
+msgstr "Move rig"
+
+msgid "3  Klip a klíče"
+msgstr "3  Clip and keys"
+
+msgid "Uložit návrh"
+msgstr "Save draft"
+
 msgid "Model už má kostru. Úpravy existujícího klipu najdeš v Editoru pohybu."
 msgstr "This model already has a skeleton. Open Motion Editor to edit an existing clip."
 

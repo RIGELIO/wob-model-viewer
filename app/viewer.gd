@@ -29,7 +29,9 @@ const LOCALES := ["en", "cs"]
 const HDRI_NAMES := ["Lilienstein", "Kloppenheim 06 · Pure Sky", "Moonlit Golf"]
 const LOG_LIMIT := 200
 const SETTINGS := "user://viewer.cfg"
+const SUPPORT_URL := "https://github.com/RIGELIO/wob-model-viewer/blob/main/docs/support.md"
 const PANEL_CLOSE_DELAY_MSEC := 420
+const INSPECTOR_WIDTH := 360.0
 enum FileAction { OPEN, RELOAD, SAVE, SAVE_AS, CAPTURE, QUIT, PRINT, BLENDER }
 enum PanelMode { PINNED, AUTO_HIDE, HIDDEN }
 
@@ -305,9 +307,10 @@ var _editor_materials: MaterialInspector
 var _material_section: VBoxContainer
 var _lighting_section: VBoxContainer
 var _material_page: VBoxContainer
+var _rig_page: VBoxContainer
 var _lighting_page: VBoxContainer
 var _inspector_tabs: Array[Button]
-enum InspectorTab { MATERIAL, LIGHTING, AI, INFO }
+enum InspectorTab { MATERIAL, LIGHTING, RIG, AI, INFO }
 
 var _info_panel: VBoxContainer
 var _ai_panel: VBoxContainer
@@ -517,6 +520,7 @@ func _make_menu(row: HBoxContainer) -> void:
 			1: _show_about()
 			2: _show_log()
 			3: _tutorial.open_guide()
+			4: _open_support_page()
 	)
 	row.add_child(_menu_help)
 
@@ -578,6 +582,7 @@ func _refresh_menu() -> void:
 	help.add_item(tr("Protokol"), 2, KEY_MASK_CTRL | KEY_L)
 	help.add_separator()
 	help.add_item(tr("O programu"), 1)
+	help.add_item(tr("Podpořit vývoj…"), 4)
 
 
 static func _menu_command(menu: PopupMenu, commands: Array[Callable], label: String,
@@ -675,6 +680,11 @@ func _show_about() -> void:
 		"Offline prohlížeč modelů GLB pro Wars of Bohemia.\nGodot 4.7.2 Forward+.\n\nLicence MIT. Licence přiložených prostředků jsou v balíčku aplikace."
 	)]
 	_about.popup_centered()
+
+
+func _open_support_page() -> void:
+	if OS.shell_open(SUPPORT_URL) != OK:
+		_feedback("Stránku podpory nelze otevřít.", true, PackedStringArray([SUPPORT_URL]))
 
 
 func _show_help() -> void:
@@ -952,7 +962,7 @@ func _place_panel_overlay(panel: ViewerPanel) -> void:
 		panel.overlay.size = Vector2(rail.size.x - _floating_toolbar_slot.size.x - 7.0,
 			panel.body.get_combined_minimum_size().y + 8.0)
 	else:
-		var width := panel.body.get_combined_minimum_size().x
+		var width := INSPECTOR_WIDTH
 		var top := rail.position.y
 		if _toolbar_panel.overlay.visible:
 			top = maxf(top, _toolbar_panel.overlay.get_global_rect().end.y + 6.0)
@@ -1192,6 +1202,7 @@ func _start_viewer() -> void:
 	_animation_tools = AnimationTools.new()
 	add_child(_animation_tools)
 	_animation_tools.attach(self)
+	_inspector_tabs[InspectorTab.RIG].disabled = false
 
 
 func _make_loading_mask() -> void:
@@ -1499,7 +1510,9 @@ func _make_transport(parent: VBoxContainer) -> void:
 
 func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size.x = 340
+	card.custom_minimum_size.x = INSPECTOR_WIDTH
+	card.custom_maximum_size.x = INSPECTOR_WIDTH
+	card.clip_contents = true
 	card.size_flags_vertical = SIZE_EXPAND_FILL
 	card.add_theme_stylebox_override("panel", _box(INK, BORDER, 2, 1))
 	parent.add_child(card)
@@ -1512,19 +1525,25 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	column.add_child(tabs)
 	var group := ButtonGroup.new()
 	var active := UiGlyphs.active_tab()
-	for index in 4:
+	active.set_content_margin(SIDE_LEFT, 7.0)
+	active.set_content_margin(SIDE_RIGHT, 7.0)
+	var titles := ["Materiál", "Osvětlení", "", "", ""]
+	var icons := ["layers", "sun", "bone", "robot", "info"]
+	var labels := {
+		InspectorTab.RIG: "Kostra a animace…",
+		InspectorTab.AI: "Návrhy pohybu pomocí AI",
+		InspectorTab.INFO: "Informace o objektu",
+	}
+	for index in titles.size():
 		var tab := Button.new()
-		tab.text = ["Materiál", "Osvětlení", "AI", ""][index]
-		if index != InspectorTab.AI:
-			tab.icon = UiGlyphs.texture(["layers", "sun", "", "info"][index], GOLD, 23)
-		if index == InspectorTab.INFO:
-			tab.custom_minimum_size.x = 52.0
-			tab.tooltip_text = tr("Informace o objektu")
-			tab.accessibility_name = tr("Informace o objektu")
-			tab.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		elif index == InspectorTab.AI:
+		tab.text = titles[index]
+		tab.icon = UiGlyphs.texture(icons[index], GOLD, 23)
+		if labels.has(index):
 			tab.custom_minimum_size.x = 43.0
-			tab.tooltip_text = "Návrhy pohybu pomocí AI"
+			var label := tr(labels[index])
+			tab.tooltip_text = label
+			tab.accessibility_name = label
+			tab.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		else:
 			tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			tab.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -1532,18 +1551,22 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 		tab.toggle_mode = true
 		tab.button_group = group
 		tab.add_theme_font_size_override("font_size", 16)
-		tab.add_theme_constant_override("h_separation", 10)
-		tab.add_theme_stylebox_override("normal", _box(INK, BORDER, 1, 10))
-		tab.add_theme_stylebox_override("hover", _box(Color("#282522"), BORDER, 1, 10))
+		tab.add_theme_constant_override("h_separation", 7)
+		tab.add_theme_stylebox_override("normal", _box(INK, BORDER, 1, 7))
+		tab.add_theme_stylebox_override("hover", _box(Color("#282522"), BORDER, 1, 7))
 		tab.add_theme_stylebox_override("pressed", active)
 		tab.add_theme_stylebox_override("hover_pressed", active)
 		tab.add_theme_color_override("font_pressed_color", Color("#eed398"))
-		tab.pressed.connect(func(): _select_inspector_tab(index))
+		if index == InspectorTab.RIG:
+			tab.disabled = true
+			tab.pressed.connect(func(): _animation_tools.open_rig_inspector())
+		else:
+			tab.pressed.connect(_select_inspector_tab.bind(index))
 		_inspector_tabs.append(tab)
 		tabs.add_child(tab)
 	_inspector_tabs[InspectorTab.MATERIAL].set_pressed_no_signal(true)
 	var ai_scroll := ScrollContainer.new()
-	ai_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ai_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	ai_scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	ai_scroll.hide()
 	column.add_child(ai_scroll)
@@ -1572,7 +1595,7 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	_info_panel.add_child(_info_text)
 	_info_panel.hide()
 	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	column.add_child(scroll)
 	var list := VBoxContainer.new()
@@ -1584,6 +1607,10 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	_material_page = VBoxContainer.new()
 	_material_page.add_theme_constant_override("separation", 8)
 	list.add_child(_material_page)
+	_rig_page = VBoxContainer.new()
+	_rig_page.add_theme_constant_override("separation", 8)
+	list.add_child(_rig_page)
+	_rig_page.hide()
 	_lighting_page = VBoxContainer.new()
 	_lighting_page.add_theme_constant_override("separation", 8)
 	list.add_child(_lighting_page)
@@ -1834,38 +1861,46 @@ func _make_direction_number(parent: VBoxContainer, title: String, low: float, hi
 	return control
 
 
-func add_inspector_tool_group(title: String, controls: Container) -> VBoxContainer:
+func add_rig_tool_group(title: String, controls: Container) -> VBoxContainer:
 	var group := VBoxContainer.new()
-	_material_page.add_child(group)
-	_material_page.move_child(group, 0)
-	_section(group, title).add_child(controls)
+	_rig_page.add_child(group)
+	var content := group if title.is_empty() else _section(group, title)
+	content.add_child(controls)
 	group.hide()
 	return group
 
 
 func focus_inspector(control: Control) -> void:
-	var lights := _lighting_page.is_ancestor_of(control)
+	var tab := InspectorTab.MATERIAL
 	if control == _inspector_list:
-		lights = _inspector_tabs[1].button_pressed
+		if _inspector_tabs[InspectorTab.LIGHTING].button_pressed:
+			tab = InspectorTab.LIGHTING
+		elif _inspector_tabs[InspectorTab.RIG].button_pressed:
+			tab = InspectorTab.RIG
+	elif control == _rig_page or _rig_page.is_ancestor_of(control):
+		tab = InspectorTab.RIG
+	elif _lighting_page.is_ancestor_of(control):
+		tab = InspectorTab.LIGHTING
 	if _inspector_panel.mode != PanelMode.PINNED:
 		_set_panel_mode(_inspector_panel, PanelMode.PINNED, false)
-	_select_inspector_tab(int(lights))
+	_select_inspector_tab(tab)
 	if control == _material_section:
 		control.show()
-	_inspector_scroll.ensure_control_visible.call_deferred(control)
+	if control != _rig_page:
+		_inspector_scroll.ensure_control_visible.call_deferred(control)
 
 
 func _select_inspector_tab(index: int) -> void:
 	_inspector_tabs[index].set_pressed_no_signal(true)
 	_info_panel.visible = index == InspectorTab.INFO
 	(_ai_panel.get_parent() as Control).visible = index == InspectorTab.AI
-	_inspector_scroll.visible = index in [InspectorTab.MATERIAL, InspectorTab.LIGHTING]
+	_inspector_scroll.visible = index in [InspectorTab.MATERIAL, InspectorTab.RIG, InspectorTab.LIGHTING]
+	_material_page.visible = index == InspectorTab.MATERIAL
+	_rig_page.visible = index == InspectorTab.RIG
+	_lighting_page.visible = index == InspectorTab.LIGHTING
+	_inspector_scroll.scroll_vertical = 0
 	if index == InspectorTab.INFO:
 		_refresh_object_info()
-		return
-	_material_page.visible = index == 0
-	_lighting_page.visible = index == 1
-	_inspector_scroll.scroll_vertical = 0
 
 
 func _show_ai_tab() -> void:
@@ -3193,6 +3228,10 @@ func _change_locale(index: int) -> void:
 	_refresh_panel_handle(_toolbar_panel)
 	_refresh_panel_handle(_inspector_panel)
 	_refresh_cut()
+	_inspector_tabs[InspectorTab.RIG].tooltip_text = tr("Kostra a animace…")
+	_inspector_tabs[InspectorTab.RIG].accessibility_name = tr("Kostra a animace…")
+	_inspector_tabs[InspectorTab.AI].tooltip_text = tr("Návrhy pohybu pomocí AI")
+	_inspector_tabs[InspectorTab.AI].accessibility_name = tr("Návrhy pohybu pomocí AI")
 	_inspector_tabs[InspectorTab.INFO].tooltip_text = tr("Informace o objektu")
 	_inspector_tabs[InspectorTab.INFO].accessibility_name = tr("Informace o objektu")
 	_refresh_object_info()

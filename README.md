@@ -1,6 +1,6 @@
 # WoB Model Viewer
 
-[Český návod](README.cs.md) · [Step-by-step tutorial](docs/tutorial.en.md) · [AI and PowerShell](docs/ai-powershell.en.md) · [Wars of Bohemia](https://warsofbohemia.com/)
+[Český návod](README.cs.md) · [Step-by-step tutorial](docs/tutorial.en.md) · [AI and PowerShell](docs/ai-powershell.en.md) · [Support development](docs/support.md) · [Wars of Bohemia](https://warsofbohemia.com/)
 
 WoB Model Viewer is an offline desktop viewer for GLB, glTF, FBX, OBJ, STL and 3MF models. It helps you inspect geometry, materials and animations, with support for original Wars of Bohemia character shaders and shared atlases.
 

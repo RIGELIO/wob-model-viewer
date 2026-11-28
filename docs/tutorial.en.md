@@ -81,6 +81,8 @@ Changing a textured material's base color first enables **Solid color**, so the 
 
 For an unrigged model, open **Model → Rig & Animation…**. Drop your model from disk into the 3D view.
 
+In a build from the current branch, click the bone icon between **Lighting** and the robot icon. Hover over the bone to see the **Rig & Animation** label. A new GLB from the rig editor records the Viewer, its version and RIGELIO Studio in the extra metadata shown in **ⓘ**.
+
 1. Pick **Human** or **Quadruped**, or fit the template using landmarks. With an empty skeleton, choose **Add joint** and click in the viewport.
 2. Drag joints to fit them from different views. Enable **Move whole skeleton** to move it by dragging any joint. Start the **Test pose** to check mesh deformation and unlock clips.
 3. Create an empty clip or choose a preset and set its duration. Select a joint, seek on the ruler and choose **Set rotation key**. Drag a diamond to move its key. You can drop a motion draft with extension `.wobmotion` into the view while the test pose is active.
