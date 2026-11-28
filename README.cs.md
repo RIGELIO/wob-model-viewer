@@ -4,8 +4,6 @@
 
 Offline desktopový prohlížeč GLB, glTF, FBX, OBJ, STL a 3MF pro kontrolu geometrie, materiálů a animací. Podporuje původní shadery postav a sdílené atlasy Wars of Bohemia.
 
-![Robot Studio Courier a šest ikonových záložek](screenshots/viewer-159-inspector.png)
-
 ## Novinky ve verzi 1.5.10
 
 - **Test pohybu** používá WASD, Shift, mezerník a C. Klipy přiřadíš v nabídce Animace nebo pravým kliknutím ve stromu scény.
