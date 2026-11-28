@@ -3,13 +3,12 @@ extends Control
 const UiGlyphs = preload("res://ui_glyphs.gd")
 const SceneOutline = preload("res://scene_outline.gd")
 const MotionTest = preload("res://motion_test.gd")
+const Stability = preload("res://stability.gd")
 const SceneDetailPoints = preload("res://tools/scene_detail_points.gd")
 const MaterialInspector = preload("res://material_inspector.gd")
 const ObjectInfo = preload("res://object_info.gd")
 const ViewerTerminal = preload("res://viewer_terminal.gd")
 const Tutorial = preload("res://tutorial.gd")
-const AnimationTools = preload("res://tools/animation_tools.gd")
-var _animation_tools: AnimationTools
 const BlendMaterials = preload("res://tools/blend_materials.gd")
 const FbxMaterials = preload("res://tools/fbx_materials.gd")
 const PrintMaterials = preload("res://tools/print_materials.gd")
@@ -34,7 +33,7 @@ const SETTINGS := "user://viewer.cfg"
 const SUPPORT_URL := "https://github.com/RIGELIO/wob-model-viewer/blob/main/docs/support.md"
 const PANEL_CLOSE_DELAY_MSEC := 420
 const INSPECTOR_WIDTH := 360.0
-enum FileAction { OPEN, RELOAD, SAVE, SAVE_AS, CAPTURE, QUIT, PRINT, BLENDER }
+enum FileAction { OPEN, RELOAD, SAVE, SAVE_AS, CAPTURE, QUIT, PRINT, BLENDER, RENDER_BLEND }
 enum PanelMode { PINNED, AUTO_HIDE, HIDDEN }
 
 class LoadingArtwork extends TextureRect:
@@ -288,6 +287,7 @@ var _textures_dialog: FileDialog
 var _textures_button: Button
 var _save_dialog: FileDialog
 var _blender_dialog: FileDialog
+var _render_blend_dialog: FileDialog
 var _motion := MotionTest.new()
 var _motion_before: Dictionary
 var _motion_clip_overrides: Dictionary[String, String]
@@ -355,17 +355,14 @@ const PORTRAIT_LIGHT_VALUES := {"intensity": 2.2, "fill": 0.85, "rim": 0.50,
 	"light_size": 12.0, "direct_specular": 1.0,
 	"light_on": true, "hdri_on": true, "reflections": true}
 var _head_xray: CheckButton
-var _rig_page: VBoxContainer
 var _lighting_page: VBoxContainer
 var _inspector_tabs: Array[Button]
-enum InspectorTab { MATERIAL, LIGHTING, HEAD, RIG, AI, INFO }
-const INSPECTOR_TAB_LABELS := ["Materiál", "Osvětlení", "Hlava", "Kostra a animace…",
-	"Návrhy pohybu pomocí AI", "Informace o objektu"]
+enum InspectorTab { MATERIAL, LIGHTING, HEAD, INFO }
+const INSPECTOR_TAB_LABELS := ["Materiál", "Osvětlení", "Hlava", "Informace o objektu"]
 const INSPECTOR_TAB_ICONS = preload("res://art/inspector-tabs.png")
 const INSPECTOR_ICON_SIZE := 24
 
 var _info_panel: VBoxContainer
-var _ai_panel: VBoxContainer
 var _info_text: TextEdit
 var _info_report := ObjectInfo.new()
 var _info_export_dialog: FileDialog
@@ -436,11 +433,17 @@ var _workers: Array[Thread]
 var _loading := false
 var _texture_cache := Stage.Materials.TextureCache.new()
 var _quit_after_load := false
+var _stability := Stability.new()
 
 
 func _ready() -> void:
 	TranslationServer.set_locale(_initial_locale())
+	var report := Stability.report_argument()
+	if not report.is_empty():
+		Stability.show_report(self, report)
+		return
 	get_tree().auto_accept_quit = false
+	_stability.start_watch.call_deferred()
 	get_window().min_size = Vector2i(860, 640)
 	_headings = FontVariation.new()
 	_headings.base_font = TITLE_FONT
@@ -517,6 +520,8 @@ func _ready() -> void:
 	_blender_dialog = _dialog("Vyber spustitelný soubor Blenderu", FileDialog.FILE_MODE_OPEN_FILE,
 		"*.exe" if OS.get_name() == "Windows" else "")
 	_blender_dialog.file_selected.connect(_save_blender_location)
+	_render_blend_dialog = _dialog("Vykreslit scénu Blenderu…", FileDialog.FILE_MODE_OPEN_FILE, "*.blend")
+	_render_blend_dialog.file_selected.connect(_render_blender)
 	_hdri_dialog = _dialog("Otevřít HDRI", FileDialog.FILE_MODE_OPEN_FILE, "*.hdr,*.exr ; Panorama HDRI")
 	_hdri_dialog.file_selected.connect(func(path: String): _load_hdri(path, true))
 	_textures_dialog = _dialog("Vyber složku s texturami", FileDialog.FILE_MODE_OPEN_DIR, "")
@@ -575,6 +580,7 @@ func _make_menu(row: HBoxContainer) -> void:
 			2: _show_log()
 			3: _tutorial.open_guide()
 			4: _open_support_page()
+			5: Stability.show_report(self)
 	)
 	row.add_child(_menu_help)
 
@@ -623,6 +629,8 @@ func _refresh_menu() -> void:
 	menu.add_item(tr("Uložit jako…"), FileAction.SAVE_AS, KEY_MASK_CTRL | KEY_MASK_SHIFT | KEY_S)
 	menu.add_item(tr("Uložit 4K PNG"), FileAction.CAPTURE, KEY_MASK_CTRL | KEY_E)
 	menu.add_item(tr("Exportovat pro 3D tisk…"), FileAction.PRINT)
+	menu.add_item(tr("Vykreslit scénu Blenderu…"), FileAction.RENDER_BLEND)
+	menu.set_item_disabled(menu.get_item_index(FileAction.RENDER_BLEND), _loading)
 	menu.add_item(tr("Umístění Blenderu…"), FileAction.BLENDER)
 	menu.set_item_disabled(menu.get_item_index(FileAction.BLENDER), _loading)
 	menu.add_separator()
@@ -634,6 +642,7 @@ func _refresh_menu() -> void:
 	help.add_item(tr("Průvodce krok za krokem"), 3)
 	help.add_item(tr("Ovládání"), 0, KEY_F1)
 	help.add_item(tr("Protokol"), 2, KEY_MASK_CTRL | KEY_L)
+	help.add_item(tr("Nahlásit chybu…"), 5)
 	help.add_separator()
 	help.add_item(tr("O programu"), 1)
 	help.add_item(tr("Podpořit vývoj…"), 4)
@@ -897,6 +906,7 @@ func _file_action(id: int) -> void:
 		FileAction.CAPTURE: _show_capture()
 		FileAction.PRINT: _show_print_options()
 		FileAction.BLENDER: _show_blender_picker()
+		FileAction.RENDER_BLEND: _choose_blender_render()
 		FileAction.QUIT: _request_quit()
 
 
@@ -1354,15 +1364,11 @@ func _scene_context_action(action: int, kind: String, data: Variant) -> void:
 			match kind:
 				"model": _choose_viewport_tool(1)
 				"mesh_group": focus_inspector(_parts)
-				"skeleton", "clip":
-					if not _animation_tools:
-						return
-					if stage._skeletons.is_empty():
-						_animation_tools._dispatch(AnimationTools.Action.RIG)
-					else:
-						if kind == "clip":
-							_choose_clip(int(data))
-						_animation_tools._open_motion_editor()
+				"skeleton":
+					_options.skeleton.button_pressed = true
+				"clip":
+					_choose_clip(int(data))
+					focus_inspector(_animation_controls)
 				"animations": focus_inspector(_animation_controls)
 				_:
 					_select_inspector_tab(0)
@@ -1471,10 +1477,6 @@ func _start_viewer() -> void:
 		splash.add_child(artwork)
 		await get_tree().create_timer(0.85).timeout
 		splash.queue_free()
-	_animation_tools = AnimationTools.new()
-	add_child(_animation_tools)
-	_animation_tools.attach(self)
-	_inspector_tabs[InspectorTab.RIG].disabled = false
 
 
 func _make_loading_mask() -> void:
@@ -1561,6 +1563,9 @@ func _finish_loading() -> void:
 
 
 func _request_quit() -> void:
+	if not stage:
+		get_tree().quit()
+		return
 	if _loading:
 		_quit_after_load = true
 		_cancel_blend()
@@ -1610,13 +1615,15 @@ func _refresh_blend_progress(clock: String) -> void:
 	var progress := _active_blend.conversion_progress()
 	var steps := [tr("Blender otevírá .blend"), tr("Blender vytváří dočasný GLB"), tr("Viewer načítá náhled GLB")]
 	var step: int = progress.phase
-	_loading_step.text = tr("Krok %d ze 3 · %s · %s") % [step + 1, steps[step], clock]
+	var rendering := step == BlendMaterials.Phase.RENDER_BLEND
+	_loading_step.text = tr("Blender vykresluje scénu · %s") % clock if rendering \
+		else tr("Krok %d ze 3 · %s · %s") % [step + 1, steps[step], clock]
 	_loading_step.tooltip_text = _loading_step.text
 	var detail: String = progress.detail
 	if progress.cancelled:
 		detail = tr("Zastavuji převod…")
 	elif detail.is_empty():
-		detail = tr("Zdrojová scéna → dočasný náhled GLB")
+		detail = tr("Scéna Blenderu → render aktivní kamery") if rendering else tr("Zdrojová scéna → dočasný náhled GLB")
 	_blend_log.text = detail
 	_blend_log.tooltip_text = detail
 
@@ -1626,6 +1633,7 @@ func _exit_tree() -> void:
 	for worker: Thread in _workers:
 		worker.wait_to_finish()
 	_workers.clear()
+	_stability.normal_exit()
 
 
 func _run_worker(task: Callable) -> Variant:
@@ -1834,7 +1842,8 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 		var tab := Button.new()
 		var icon := AtlasTexture.new()
 		icon.atlas = INSPECTOR_TAB_ICONS
-		icon.region = Rect2(index * INSPECTOR_ICON_SIZE, 0, INSPECTOR_ICON_SIZE, INSPECTOR_ICON_SIZE)
+		var icon_slot := 5 if index == InspectorTab.INFO else index
+		icon.region = Rect2(icon_slot * INSPECTOR_ICON_SIZE, 0, INSPECTOR_ICON_SIZE, INSPECTOR_ICON_SIZE)
 		icon.filter_clip = true
 		tab.icon = icon
 		var label := tr(INSPECTOR_TAB_LABELS[index])
@@ -1848,23 +1857,10 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 		tab.add_theme_stylebox_override("hover", _box(Color("#282522"), BORDER, 1, 5))
 		tab.add_theme_stylebox_override("pressed", active)
 		tab.add_theme_stylebox_override("hover_pressed", active)
-		if index == InspectorTab.RIG:
-			tab.disabled = true
-			tab.pressed.connect(func(): _animation_tools.open_rig_inspector())
-		else:
-			tab.pressed.connect(_select_inspector_tab.bind(index))
+		tab.pressed.connect(_select_inspector_tab.bind(index))
 		_inspector_tabs.append(tab)
 		tabs.add_child(tab)
 	_inspector_tabs[InspectorTab.MATERIAL].set_pressed_no_signal(true)
-	var ai_scroll := ScrollContainer.new()
-	ai_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	ai_scroll.size_flags_vertical = SIZE_EXPAND_FILL
-	ai_scroll.hide()
-	column.add_child(ai_scroll)
-	_ai_panel = VBoxContainer.new()
-	_ai_panel.size_flags_horizontal = SIZE_EXPAND_FILL
-	_ai_panel.add_theme_constant_override("separation", 9)
-	ai_scroll.add_child(_ai_panel)
 	_info_panel = VBoxContainer.new()
 	_info_panel.size_flags_vertical = SIZE_EXPAND_FILL
 	column.add_child(_info_panel)
@@ -1932,10 +1928,6 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	_head_xray.toggled.connect(func(enabled: bool): _options.skeleton.button_pressed = enabled)
 	head.add_child(_head_xray)
 	_head_page.hide()
-	_rig_page = VBoxContainer.new()
-	_rig_page.add_theme_constant_override("separation", 8)
-	list.add_child(_rig_page)
-	_rig_page.hide()
 	_lighting_page = VBoxContainer.new()
 	_lighting_page.add_theme_constant_override("separation", 8)
 	list.add_child(_lighting_page)
@@ -2205,15 +2197,6 @@ func _make_direction_number(parent: VBoxContainer, title: String, low: float, hi
 	return control
 
 
-func add_rig_tool_group(title: String, controls: Container) -> VBoxContainer:
-	var group := VBoxContainer.new()
-	_rig_page.add_child(group)
-	var content := group if title.is_empty() else _section(group, title)
-	content.add_child(controls)
-	group.hide()
-	return group
-
-
 func focus_inspector(control: Control) -> void:
 	var tab := InspectorTab.MATERIAL
 	if control == _inspector_list:
@@ -2221,10 +2204,6 @@ func focus_inspector(control: Control) -> void:
 			tab = InspectorTab.LIGHTING
 		elif _inspector_tabs[InspectorTab.HEAD].button_pressed:
 			tab = InspectorTab.HEAD
-		elif _inspector_tabs[InspectorTab.RIG].button_pressed:
-			tab = InspectorTab.RIG
-	elif control == _rig_page or _rig_page.is_ancestor_of(control):
-		tab = InspectorTab.RIG
 	elif _lighting_page.is_ancestor_of(control):
 		tab = InspectorTab.LIGHTING
 	if _inspector_panel.mode != PanelMode.PINNED:
@@ -2232,19 +2211,16 @@ func focus_inspector(control: Control) -> void:
 	_select_inspector_tab(tab)
 	if control == _material_section:
 		control.show()
-	if control != _rig_page:
-		_inspector_scroll.ensure_control_visible.call_deferred(control)
+	_inspector_scroll.ensure_control_visible.call_deferred(control)
 
 
 func _select_inspector_tab(index: int) -> void:
 	for tab_index in _inspector_tabs.size():
 		_inspector_tabs[tab_index].set_pressed_no_signal(tab_index == index)
 	_info_panel.visible = index == InspectorTab.INFO
-	(_ai_panel.get_parent() as Control).visible = index == InspectorTab.AI
-	_inspector_scroll.visible = index in [InspectorTab.MATERIAL, InspectorTab.HEAD, InspectorTab.RIG, InspectorTab.LIGHTING]
+	_inspector_scroll.visible = index != InspectorTab.INFO
 	_material_page.visible = index == InspectorTab.MATERIAL
 	_head_page.visible = index == InspectorTab.HEAD
-	_rig_page.visible = index == InspectorTab.RIG
 	_lighting_page.visible = index == InspectorTab.LIGHTING
 	_inspector_scroll.scroll_vertical = 0
 	if index == InspectorTab.INFO:
@@ -2291,6 +2267,61 @@ func _update_baked_guide_button() -> void:
 		if FileAccess.file_exists(scene):
 			_head_blend_path = scene
 	_head_blend_button.visible = not _head_blend_path.is_empty()
+
+
+func _choose_blender_render() -> void:
+	if _loading:
+		return
+	var path := _path if _path.get_extension().to_lower() == "blend" else _head_blend_path
+	if FileAccess.file_exists(path):
+		_render_blender(path)
+	else:
+		_render_blend_dialog.popup_centered_ratio(0.64)
+
+
+func _render_blender(path: String) -> void:
+	var blender := BlendMaterials.find_blender(_saved_blender_location())
+	if blender.is_empty():
+		_show_blender_picker()
+		return
+	if not _begin_loading(path.get_file(), path, "Blender vykresluje scénu…"):
+		return
+	var worker := BlendMaterials.new()
+	worker.blender_path = blender
+	_active_blend = worker
+	_loading_importer = worker
+	_loading_started = Time.get_ticks_msec()
+	_loading_bar.show()
+	_loading_step.show()
+	_blend_log.show()
+	_blender_cancel.disabled = false
+	_blender_cancel.show()
+	var rendered: Variant = await _run_worker(worker.render_scene.bind(path))
+	_active_blend = null
+	_finish_loading()
+	if worker.conversion_cancelled():
+		_feedback("Vykreslování Blenderu zrušeno.")
+	elif rendered is Dictionary and rendered.get("image") is Image:
+		_show_blender_render(path, rendered.image)
+	else:
+		var error := str(rendered.get("error", "")) if rendered is Dictionary else ""
+		_feedback(error if not error.is_empty() else tr("Blender nevytvořil snímek."), true,
+			PackedStringArray([worker.blender_log.right(2500)]))
+
+
+func _show_blender_render(path: String, result: Image) -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = tr("Render Blenderu · %s") % path.get_file()
+	dialog.ok_button_text = tr("Zavřít")
+	add_child(dialog)
+	var picture := TextureRect.new()
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture = ImageTexture.create_from_image(result)
+	dialog.add_child(picture)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered_ratio(0.90)
 
 
 func _open_head_blend() -> void:
@@ -2405,12 +2436,6 @@ static func _head_part_matches(label: String, kind: int) -> bool:
 		3:
 			return "teeth" in name or "tooth" in name or "dental" in name or "zub" in name
 	return false
-
-
-func _show_ai_tab() -> void:
-	if _inspector_panel.mode != PanelMode.PINNED:
-		_set_panel_mode(_inspector_panel, PanelMode.PINNED, false)
-	_select_inspector_tab(InspectorTab.AI)
 
 
 func _refresh_object_info() -> void:
@@ -2932,8 +2957,6 @@ func _files_dropped(files: PackedStringArray) -> void:
 	if _loading or stage.capture_in_progress:
 		return
 	for path in files:
-		if _animation_tools and _animation_tools.handle_rig_drop(path):
-			return
 		var extension := path.get_extension().to_lower()
 		if extension in _model_extensions() or extension in ["wobview", "json"]:
 			_open_path(path)
@@ -3654,6 +3677,7 @@ func _set_animation_speed(value: Variant) -> void:
 
 
 func _process(delta: float) -> void:
+	_stability.pulse()
 	if not stage:
 		return
 	if _motion_input_enabled() and not Input.is_physical_key_pressed(KEY_CTRL):

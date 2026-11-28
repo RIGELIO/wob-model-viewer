@@ -70,13 +70,6 @@ Changing a textured material's base color first enables **Solid color**, so the 
 3. **File → Save As** writes a `.wobview` file with a model reference, camera, lighting, LOD and animation settings, including the current cut. After re-exporting a model, press **Ctrl+R** to reload it and keep the view.
 4. Press **Ctrl+E** to save a 3840 × 2160 PNG. Disable **Show background** for a transparent background.
 
-## Play and review animation
-
-1. Select a clip, press Space to play and use the step buttons to inspect poses. Set speed from 0× to 2×. For close inspection, try 0.1× or 0.01×. **In place** suppresses horizontal travel when root motion is recognized.
-2. Enable **Cut** and mark the start and end on the ruler below the slider. Dragging across the range also works. **Loop** repeats the selected range. Turn it off to stop at the cut's end.
-3. **Model → Motion Editor** lets you select joints, preview changes and attach marks to bones. **Analyze Motion** checks foot contact, rotation spikes and loop continuity. Select a finding to seek to its time.
-4. To save a GIF, set the interval, FPS and dimensions through **Model → Animation Range**, then choose **Export animation GIF**. The export uses its own interval. Keep the included `wob-gif` or `wob-gif.exe` beside the portable viewer.
-
 ## Model loading
 
 While the Viewer reads a model, the dialog displays the current step and elapsed time. OBJ and STL show a measured percentage for geometry reading. The bar moves during steps without a known total. The Blender dialog adds the current converter message and a Cancel button.
@@ -90,19 +83,6 @@ In the **Head** tab, choose **Eyes only**, **Mouth only** or **Teeth only**. The
 For GuideClump catalog models, keep the production shaders in `shadery_godot4` and the atlases and `barvy_vlasu.json` in `textury_4k`. The Viewer looks beside the model and up to two folders above it. You can also select `textury_4k` manually. In **Head**, choose the same preset you use in the game. When the Medium hazelnut brown preset is available, the Viewer uses it on first open. The selection is saved in `.wobview` sessions and retained when switching LODs.
 
 The separate `hlava2_stredni_guide_lod0_prohlizec.glb` uses embedded PBR textures and standard glTF transparency, including vertex alpha for stubble. When it is next to the game variant, **Head → Open baked viewer LOD0** opens it as a separate model.
-
-## Create a rig and animation
-
-For an unrigged model, open **Model → Rig & Animation…**. Drop your model from disk into the 3D view.
-
-In a build from the current branch, click the bone icon just before the robot icon. Hover over the bone to see the **Rig & Animation** label. A new GLB from the rig editor records the Viewer, its version and RIGELIO Studio in the extra metadata shown in **ⓘ**.
-
-1. Pick **Human** or **Quadruped**, or fit the template using landmarks. With an empty skeleton, choose **Add joint** and click in the viewport.
-2. Drag joints to fit them from different views. Enable **Move whole skeleton** to move it by dragging any joint. Start the **Test pose** to check mesh deformation and unlock clips.
-3. Create an empty clip or choose a preset and set its duration. Select a joint, seek on the ruler and choose **Set rotation key**. Drag a diamond to move its key. You can drop a motion draft with extension `.wobmotion` into the view while the test pose is active.
-4. **Save skeleton draft** stores the joints, weights and clips in a `.wobrig` file. **Export GLB** creates a new model with the rig and the authored clips.
-
-**Local AI · Qwen3 4B** is optional. With Ollama running, download its model once with `ollama pull qwen3:4b`. Open the **AI** tab next to Lighting, enable the switch and choose **Animator**, **Clip editor** or **Loop editor**. Enter a prompt and click **Create motion proposal**. Viewer sends the prompt, joint names and clip schema to `127.0.0.1:11434`. Viewer includes the selected clip's keys when you enable **Allow the selected clip**. It validates the result and adds it as a new editable clip. Turning the switch off cancels the pending request in Viewer. [Qwen3 4B](https://ollama.com/library/qwen3:4b) · [Ollama local-only mode](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
 ## Use the in-app terminal
 
@@ -232,3 +212,13 @@ Open a model and choose **Animation → Movement test**. Use WASD to move relati
 | Attack | `Utok`, `Uder`, `Attack` |
 
 Change the mapping under **Animation → Movement test clip assignments**. In **Scene → Animation clips**, right-click a clip, choose **Assign for movement test…**, then choose the action at the top. **Automatic** uses the clip name and **No clip** disables the assignment. Save the mapping in a `.wobview` session. The test uses simple motion on a flat plane and the model's existing clips.
+
+### Crash logs and issue reports
+
+Choose **Help → Report an issue…** to open the local log and compose an email to `admin@rigelio.com`. Add reproduction steps and attach the log if you want to share it. Send the message from your mail client.
+
+A separate helper monitors the desktop application. After an unexpected exit, it saves a log and opens an error dialog. After three minutes without a response, it terminates the affected viewer process and records the hang. Logs are in the app's user data directory under `logs`, with crash reports under `stability`. Headless terminal runs log output without monitoring a window.
+
+### Original Blender render
+
+Choose **File → Render Blender scene…** to see the active camera output with the original lighting, materials, and color profile. The orbitable preview is available when opening the .blend file.

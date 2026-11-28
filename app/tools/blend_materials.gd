@@ -2,11 +2,12 @@
 extends "res://materials.gd"
 
 const BRIDGE_PATH := "res://tools/blend_bridge.py"
+const RENDER_PATH := "res://tools/blend_render.py"
 const MAX_CONVERSION_MSEC := 20 * 60 * 1000
 const MAX_LOG_CHARS := 10000
 const EXPORT_STARTED := "WOB_BLEND_PREVIEW_EXPORT"
 const INFO_SEPARATOR := " | INFO: "
-enum Phase { OPEN_BLEND, EXPORT_GLB, OPEN_GLB }
+enum Phase { OPEN_BLEND, EXPORT_GLB, OPEN_GLB, RENDER_BLEND }
 
 var blender_path := ""
 var file_bytes := 0
@@ -110,6 +111,52 @@ func _convert_to_glb(source_path: String, script_path: String, output: String, r
 	var path := ProjectSettings.globalize_path(source_path)
 	var arguments := PackedStringArray(["--background", "--factory-startup", "--disable-autoexec",
 		path, "--python-exit-code", "93", "--python", script_path, "--", path, output])
+	var error := _run_blender(arguments)
+	if not error.is_empty():
+		return error
+	if not FileAccess.file_exists(ready) or not FileAccess.file_exists(output):
+		return tr("Blender nedokončil převod scény do GLB.")
+	return ""
+
+
+func render_scene(path: String) -> Dictionary:
+	var temp := ProjectSettings.globalize_path("user://blend-renders").path_join(
+		Crypto.new().generate_random_bytes(16).hex_encode())
+	if DirAccess.make_dir_recursive_absolute(temp) != OK:
+		return {"error": tr("Dočasnou složku pro Blender nelze vytvořit.")}
+	var script_path := temp.path_join("render.py")
+	var output := temp.path_join("render.png")
+	var script := FileAccess.open(script_path, FileAccess.WRITE)
+	var data := FileAccess.get_file_as_bytes(RENDER_PATH)
+	var result: Dictionary
+	if not script or data.is_empty() or not script.store_buffer(data):
+		result.error = tr("Skript pro vykreslení Blenderu nelze připravit.")
+	else:
+		script.close()
+		_set_progress(Phase.RENDER_BLEND, "")
+		var arguments := PackedStringArray(["--background", "--factory-startup", "--disable-autoexec",
+			ProjectSettings.globalize_path(path), "--python-exit-code", "93", "--python", script_path, "--", output])
+		var error := _run_blender(arguments)
+		if not error.is_empty():
+			result.error = error
+		else:
+			var image := Image.new()
+			if image.load(output) != OK or image.is_empty():
+				result.error = tr("Blender nevytvořil snímek. Ověř, že scéna má aktivní kameru.")
+			else:
+				result = {"image": image, "error": ""}
+	if script and script.is_open():
+		script.close()
+	for temporary: String in [script_path, output]:
+		if FileAccess.file_exists(temporary):
+			DirAccess.remove_absolute(temporary)
+	DirAccess.remove_absolute(temp)
+	return result
+
+
+func _run_blender(arguments: PackedStringArray) -> String:
+	if conversion_cancelled():
+		return tr("Převod Blenderu zrušen.")
 	var process := OS.execute_with_pipe(blender_path, arguments, false)
 	if process.is_empty():
 		return tr("Blender se nepodařilo spustit.")
@@ -129,8 +176,6 @@ func _convert_to_glb(source_path: String, script_path: String, output: String, r
 		OS.delay_msec(40)
 	_capture_log(stdout, true)
 	_capture_log(stderr)
-	if not FileAccess.file_exists(ready) or not FileAccess.file_exists(output):
-		return tr("Blender nedokončil převod scény do GLB.")
 	return ""
 
 
@@ -153,6 +198,8 @@ func _read_progress(contents: String) -> void:
 		var line := lines[index].strip_edges()
 		if line == EXPORT_STARTED:
 			_set_progress(Phase.EXPORT_GLB, "")
+		elif _phase == Phase.RENDER_BLEND and not line.is_empty():
+			_set_progress(Phase.RENDER_BLEND, line.left(220))
 		elif _phase == Phase.EXPORT_GLB:
 			var info := line.find(INFO_SEPARATOR)
 			if info >= 0:

@@ -69,13 +69,6 @@ U texturovaného materiálu první změna základní barvy zapne **Plnou barvu**
 3. **Soubor → Uložit jako** vytvoří `.wobview` s odkazem na model a nastavením pohledu. Relace zahrnuje kameru, světla, volbu LOD a animaci včetně časového výřezu. Přemístíš-li model, znovu vyber jeho dostupnou kopii. **Ctrl+R** obnoví model po reexportu a zachová nastavení pohledu.
 4. **Ctrl+E** vyrenderuje PNG 3840 × 2160. Chceš-li průhledné pozadí, vypni **Zobrazit pozadí** před exportem.
 
-## Přehrávání a kontrola animace
-
-1. Vyber klip dole, přehraj jej mezerníkem a krokovacími tlačítky hledej konkrétní pózu. Nastav rychlost od 0× do 2×. Pro pomalou kontrolu zkus 0,1× nebo 0,01×. **Na místě** potlačí vodorovný posun u rozpoznaného root motion.
-2. Zapni **Výřez** a označ začátek a konec na pravítku pod posuvníkem. Úsek lze také vybrat tažením. **Smyčka** opakuje výřez. Po jejím vypnutí se přehrávání zastaví na jeho konci.
-3. **Model → Editor pohybu** umožňuje vybírat klouby, zkoušet úpravy a připínat značky ke kostem. **Analyzovat pohyb** hledá problémy s kontaktem chodidel, skoky rotací a návazností při opakování. Výběr nálezu nastaví čas přehrávání.
-4. Chceš-li GIF, nastav **Model → Rozsah animace**, FPS a rozlišení a použij **Export animace GIF**. Export používá vlastní interval. Přiložený kodér `wob-gif` nebo `wob-gif.exe` ponech vedle programu.
-
 ## Načítání modelu
 
 Při načítání dialog ukazuje aktuální krok a uplynulý čas. OBJ a STL zobrazují naměřená procenta při čtení geometrie. U kroků bez známého celkového rozsahu se pruh pohybuje. Převod Blenderu navíc ukazuje zprávu z převodníku a má tlačítko Zrušit.
@@ -89,19 +82,6 @@ V záložce **Hlava** zvol **Pouze oči**, **Pouze ústa** nebo **Pouze zuby**. 
 Pro modely z katalogu GuideClump umísti produkční shadery do `shadery_godot4` a atlasy s `barvy_vlasu.json` do `textury_4k`. Viewer knihovnu vyhledá u modelu a ve dvou nadřazených složkách. Můžeš také vybrat `textury_4k` ručně. V záložce **Hlava** zvol stejnou předvolbu jako ve hře. Když je v paletě předvolba Střední hnědá oříšek, Viewer ji při prvním otevření vybere. Volba zůstává v relaci `.wobview` a při přepínání LOD.
 
 Samostatný soubor `hlava2_stredni_guide_lod0_prohlizec.glb` používá vložené PBR textury a průhlednost glTF včetně vertex alfy strniště. Pokud leží vedle herní varianty, tlačítko **Hlava → Otevřít prohlížečovou verzi LOD0** jej otevře jako samostatný model.
-
-## Vytvoření kostry a animace
-
-U modelu bez kostry otevři **Model → Kostra a animace…**. Model můžeš přetáhnout z disku do 3D pohledu.
-
-Ve verzi sestavené z aktuální větve také stačí kliknout na ikonu kosti před ikonou robota. Když přejedeš myší přes kost, zobrazí se název **Kostra a animace**. Nový GLB z editoru kostry uvádí použitý Viewer, jeho verzi a RIGELIO Studio v doplňkových metadatech, která zobrazí záložka **ⓘ**.
-
-1. Vyber šablonu **Člověk** nebo **Čtyřnožec**, případně usazení podle záchytných bodů. V prázdné kostře klikni na **Přidat kloub** a umísti ho v náhledu.
-2. Klouby doladíš tažením z více pohledů. S volbou **Posun celé kostry** táhneš za libovolný kloub. **Zkušební póza** připraví náhled ohybu sítě a odemkne klipy.
-3. Vyber předlohu nebo prázdný klip, nastav délku a klikni na **Vytvořit**. Vyber kloub, nastav čas na ose a použij **Nastavit rotaci klíče**. Klíč přetáhneš tažením za kosočtverec. Návrh pohybu `.wobmotion` lze přetáhnout do pohledu se zapnutou zkušební pózou.
-4. **Uložit návrh kostry** uchová klouby, váhy a klipy v souboru `.wobrig`. **Exportovat GLB** vytvoří nový model s kostrou a vytvořenými klipy.
-
-**Lokální AI · Qwen3 4B** je volitelná. V běžící Ollamě jednou stáhni model příkazem `ollama pull qwen3:4b`. Otevři záložku **AI** mezi Osvětlením a informacemi, zapni přepínač a vyber roli **Animátor**, **Korektor klipu** nebo **Kontrola smyčky**. Napiš zadání a zvol **Vytvořit návrh pohybu**. Viewer posílá na místní adresu `127.0.0.1:11434` zadání, názvy kloubů a schéma klipu. Klíče vybraného klipu připojí po zapnutí **Povolit použití vybraného klipu**. Výsledek ověří a přidá jako nový klip k doladění. Vypnutí přepínače zruší probíhající požadavek Vieweru. [Qwen3 4B](https://ollama.com/library/qwen3:4b) · [Ollama a místní režim](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
 ## Terminál v aplikaci
 
@@ -231,3 +211,13 @@ Po otevření modelu zapni **Animace → Test pohybu**. WASD posouvá postavu po
 | Útok | `Utok`, `Uder`, `Attack` |
 
 Přiřazení lze změnit v **Animace → Přiřazení klipů testu pohybu**. Ve stromu **Scéna → Klipy animace** klikni pravým tlačítkem na klip, zvol **Přiřadit pro test pohybu…** a vyber akci v nabídce nahoře. Volba **Automaticky** obnoví odhad podle názvu a **Bez klipu** přiřazení vypne. Nastavení uložíš jako `.wobview`. Test používá jednoduchý pohyb po rovině a stávající klipy modelu.
+
+### Protokol pádu a hlášení chyby
+
+V nabídce **Nápověda → Nahlásit chybu…** otevřeš místní protokol a připravíš e-mail pro `admin@rigelio.com`. Doplň kroky k zopakování a případný protokol přilož ručně. Odeslání proběhne v e-mailovém klientu.
+
+Samostatný pomocný proces sleduje odezvu desktopové aplikace. Při pádu uloží protokol a ukáže okno s chybou. Po třech minutách bez odezvy ukončí příslušný proces Vieweru a uloží zprávu o zamrznutí. Protokoly jsou v uživatelské složce aplikace v `logs` a záznamy o pádu v `stability`. Běhy z terminálu v režimu `--headless` zapisují protokol bez hlídání okna.
+
+### Původní render Blenderu
+
+V nabídce **Soubor → Vykreslit scénu Blenderu…** zobrazíš výstup z aktivní kamery se světly, materiály a barevným profilem původní scény. Po otevření souboru .blend můžeš dál prohlížet orbitální náhled.

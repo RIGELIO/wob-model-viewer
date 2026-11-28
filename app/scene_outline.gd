@@ -187,12 +187,11 @@ func _tree_input(event: InputEvent) -> void:
 		"materials":
 			_menu.add_item(tr("Upravit materiál"), Action.EDIT)
 		"skeleton":
-			_menu.add_item(tr("Navrhnout kostru") if _stage._skeletons.is_empty() else tr("Upravit pohyb kostry"), Action.EDIT)
-			_menu.set_item_disabled(_menu.get_item_index(Action.EDIT), not _stage._skeletons.is_empty() and _stage.clips.is_empty())
+			_menu.add_item(tr("Zobrazit kostru"), Action.EDIT)
 			if not _stage._skeletons.is_empty():
 				_menu.add_item(tr("Skrýt kostru") if _stage._skeleton_overlay.visible else tr("Zobrazit kostru"), Action.VISIBILITY)
 		"animations", "clip":
-			_menu.add_item(tr("Editor pohybu") if kind == "clip" else tr("Ovládání animace"), Action.EDIT)
+			_menu.add_item(tr("Ovládání animace"), Action.EDIT)
 			_menu.set_item_disabled(_menu.get_item_index(Action.EDIT), _stage.clips.is_empty())
 			if kind == "clip":
 				_menu.add_item(tr("Přehrát klip"), Action.PLAY)

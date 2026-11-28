@@ -12,6 +12,11 @@ boot_splash/image="res://art/startup.png"
 boot_splash/bg_color=Color(0.067, 0.071, 0.078, 1)
 boot_splash/minimum_display_time=450
 
+[debug]
+
+file_logging/enable_file_logging=true
+file_logging/log_path="user://logs/viewer.log"
+
 [display]
 
 window/size/viewport_width=1440

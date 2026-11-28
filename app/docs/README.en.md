@@ -32,31 +32,6 @@ The preview includes objects supported by Blender's glTF export, including stand
 
 Open **Help → Step-by-step Guide** for six interactive lessons. The **View**, **Animation** and **Model** menus open the relevant controls. The inspector on the right contains playback settings, materials, lighting, display and active editing tools. Use the Scene tree on the left to show or hide meshes and select materials, skeletons and clips. The bottom timeline has previous frame, play, next frame, speed and loop controls.
 
-## Animation tools
-
-Open the **ⓘ** tab beside Lighting for the Scene tree selection. The root shows file details and totals. Individual layers show their own geometry and attributes. Press **Ctrl+T** to open the Viewer Terminal. Try `help`, `info model` or `cut 0.4 1.2` followed by `play`.
-
-The **ⓘ** tab has **Export JSON** and **Export CSV** buttons for the current selection. In the terminal, use `export info "object.json" model` for the whole model or `export info "layer.csv" selection` for the Scene tree selection.
-
-To export a whole folder from PowerShell without a window, run `& ".\WoB Model Viewer.console.exe" --headless -- "--export-info=D:\Models" "--output-dir=D:\Exports\WoB" --format=json`. On Linux, use `./wob-model-viewer` with the same options and Linux paths.
-
-Add `--recursive` to include subfolders. Use `"--summary-csv=D:\Exports\inventory.csv"` for a combined CSV of paths and triangle counts. Supply `--output-dir` when you also want individual reports.
-
-**File → Export for 3D printing…** saves visible geometry from the rest pose or current animation frame to STL, 3MF or OBJ. Files use millimeters and Z up. The viewer also opens OBJ, binary and ASCII STL, and 3MF.
-
-Viewer 1.5 is free and runs offline without an account or activation. Use **Model → Motion Editor** on an animated skeleton to select joints, step frames, preview changes and attach drawing marks. **Analyze Motion** checks the chosen clip for foot contact, rotation spikes and loop continuity. Select a finding to move to its position on the timeline. **Export report and edits** saves the results to JSON.
-
-For an unrigged model, open **Model → Rig & Animation…**. Drop your model from disk into the 3D view.
-
-1. Pick **Human** or **Quadruped**, or fit the template using landmarks. With an empty skeleton, choose **Add joint** and click in the viewport.
-2. Drag joints to fit them from different views. Enable **Move whole skeleton** to move it by dragging any joint. Start the **Test pose** to check mesh deformation and unlock clips.
-3. Create an empty clip or choose a preset and set its duration. Select a joint, seek on the ruler and choose **Set rotation key**. Drag a diamond to move its key. You can drop a motion draft with extension `.wobmotion` into the view while the test pose is active.
-4. **Save skeleton draft** stores the joints, weights and clips in a `.wobrig` file. **Export GLB** creates a new model with the rig and the authored clips.
-
-**Local AI · Qwen3 4B** is optional. With Ollama running, download its model once with `ollama pull qwen3:4b`. Open the **AI** tab next to Lighting, enable the switch and choose **Animator**, **Clip editor** or **Loop editor**. Enter a prompt and click **Create motion proposal**. Viewer sends the prompt, joint names and clip schema to `127.0.0.1:11434`. Viewer includes the selected clip's keys when you enable **Allow the selected clip**. It validates the result and adds it as a new editable clip. Turning the switch off cancels the pending request in Viewer. [Qwen3 4B](https://ollama.com/library/qwen3:4b) · [Ollama local-only mode](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
-
-Use **Model → Animation Range** to set the interval, frame rate and output size before choosing **Export animation GIF**. Keep the included GIF encoder beside the portable executable.
-
 ## Vehicle manifests
 
 Open a `vuz_*_manifest.json` or one of the adjacent GLBs. The viewer applies the original wagon shader and resolves the manifest's albedo, normal and ORM maps. Tiled models retain their `UV2` and `COLOR_0` semantics. Use **Model & LOD** in the right-hand inspector to select the vehicle state and level of detail. The `*_atlas.json` file describes the UV atlas.
@@ -192,3 +167,13 @@ Open a model and choose **Animation → Movement test**. Use WASD to move relati
 | Attack | `Utok`, `Uder`, `Attack` |
 
 Change the mapping under **Animation → Movement test clip assignments**. In **Scene → Animation clips**, right-click a clip, choose **Assign for movement test…**, then choose the action at the top. **Automatic** uses the clip name and **No clip** disables the assignment. Save the mapping in a `.wobview` session. The test uses simple motion on a flat plane and the model's existing clips.
+
+### Crash logs and issue reports
+
+Choose **Help → Report an issue…** to open the local log and compose an email to `admin@rigelio.com`. Add reproduction steps and attach the log if you want to share it. Send the message from your mail client.
+
+A separate helper monitors the desktop application. After an unexpected exit, it saves a log and opens an error dialog. After three minutes without a response, it terminates the affected viewer process and records the hang. Logs are in the app's user data directory under `logs`, with crash reports under `stability`. Headless terminal runs log output without monitoring a window.
+
+### Original Blender render
+
+Choose **File → Render Blender scene…** to see the active camera output with the original lighting, materials, and color profile. The orbitable preview is available when opening the .blend file.

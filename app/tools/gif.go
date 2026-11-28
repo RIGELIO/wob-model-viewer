@@ -66,6 +66,9 @@ func encodeGIF(dir string, fps int, output string) error {
 }
 
 func run(args []string) error {
+	if len(args) > 0 && args[0] == "watch" {
+		return runWatchdog(args[1:])
+	}
 	if len(args) != 3 {
 		return errors.New("usage: wob-gif frame-directory fps file.gif")
 	}
