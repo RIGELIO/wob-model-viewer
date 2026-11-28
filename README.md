@@ -4,8 +4,6 @@
 
 WoB Model Viewer is an offline desktop viewer for GLB, glTF, FBX, OBJ, STL and 3MF models. It helps you inspect geometry, materials and animations, with support for original Wars of Bohemia character shaders and shared atlases.
 
-![Studio Courier and the six icon tabs](screenshots/viewer-159-inspector.png)
-
 ## New in 1.5.10
 
 - **Movement test** uses WASD, Shift, Space, and C. Assign clips from the Animation menu or right-click a clip in the scene tree.
