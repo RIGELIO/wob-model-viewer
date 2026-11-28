@@ -92,6 +92,8 @@ For an unrigged model, open **Model → Rig & Animation…**. Drop your model fr
 
 Open **Window → Viewer Terminal** or press **Ctrl+T**. The same English commands work in either language. Enter runs a command and Up and Down navigate history. Quote paths and clip names that contain spaces. Use a decimal point in numeric arguments.
 
+For batch commands and example prompts for Claude Code, Codex and Antigravity, see the [AI and PowerShell guide](ai-powershell.en.md).
+
 ```text
 help
 open "D:\Models\character lod0.glb"

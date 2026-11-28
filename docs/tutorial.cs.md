@@ -91,6 +91,8 @@ U modelu bez kostry otevři **Model → Kostra a animace…**. Model můžeš p�
 
 Otevři **Okno → Terminál prohlížeče** nebo stiskni **Ctrl+T**. Příkazy používají anglické názvy v obou jazycích. Enter spustí příkaz a šipky nahoru a dolů procházejí historii. Cesty a názvy se slovy oddělenými mezerami uzavři do uvozovek. Desetinná čísla zapisuj s tečkou.
 
+Pro dávkové příkazy a vzorové prompty pro Claude Code, Codex a Antigravity otevři [návod pro AI a PowerShell](ai-powershell.cs.md).
+
 ```text
 help
 open "D:\Modely\postava lod0.glb"
