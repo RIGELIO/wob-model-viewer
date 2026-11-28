@@ -86,6 +86,10 @@ Otevři ve stromu **Scéna → Body → Přidat vlastní bod**. Klikni na povrch
 
 V záložce **Hlava** zvol **Pouze oči**, **Pouze ústa** nebo **Pouze zuby**. Filtr používá názvy sítí a povrchů. U slité geometrie s jediným společným materiálem potřebuje Viewer nejprve označené části. **Rentgen kostry** zobrazí existující kosti přes povrch modelu. [Plán dalších nástrojů Hlava](head-workspace.md)
 
+Pro modely z katalogu GuideClump umísti produkční shadery do `shadery_godot4` a atlasy s `barvy_vlasu.json` do `textury_4k`. Viewer knihovnu vyhledá u modelu a ve dvou nadřazených složkách. Můžeš také vybrat `textury_4k` ručně. V záložce **Hlava** zvol stejnou předvolbu jako ve hře. Když je v paletě předvolba Střední hnědá oříšek, Viewer ji při prvním otevření vybere. Volba zůstává v relaci `.wobview` a při přepínání LOD.
+
+Samostatný soubor `hlava2_stredni_guide_lod0_prohlizec.glb` používá vložené PBR textury a průhlednost glTF včetně vertex alfy strniště. Pokud leží vedle herní varianty, tlačítko **Hlava → Otevřít prohlížečovou verzi LOD0** jej otevře jako samostatný model.
+
 ## Vytvoření kostry a animace
 
 U modelu bez kostry otevři **Model → Kostra a animace…**. Model můžeš přetáhnout z disku do 3D pohledu.

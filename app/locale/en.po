@@ -1335,3 +1335,18 @@ msgstr "Building the 3D scene"
 
 msgid "Připravuji pohled a statistiky"
 msgstr "Preparing the viewport and statistics"
+
+msgid "Produkční paleta vlasů a vousů"
+msgstr "Production hair and beard palette"
+
+msgid "Otevřít prohlížečovou verzi LOD0"
+msgstr "Open baked viewer LOD0"
+
+msgid "Výchozí parametry shaderu"
+msgstr "Shader defaults"
+
+msgid "Barevná paleta vlasů %s chybí. Vyber složku textur katalogu."
+msgstr "Hair palette %s is missing. Select the catalog texture folder."
+
+msgid "Barevná paleta vlasů %s neobsahuje platné předvolby."
+msgstr "Hair palette %s does not contain valid presets."
