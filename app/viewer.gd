@@ -312,6 +312,8 @@ var _material_page: VBoxContainer
 var _head_page: VBoxContainer
 var _head_filter: OptionButton
 var _guide_hair_picker: OptionButton
+var _baked_guide_button: Button
+var _baked_guide_path := ""
 var _head_xray: CheckButton
 var _rig_page: VBoxContainer
 var _lighting_page: VBoxContainer
@@ -1696,6 +1698,9 @@ func _make_inspector(parent: VBoxContainer) -> PanelContainer:
 	_guide_hair_picker.item_selected.connect(_choose_guide_hair_preset)
 	_guide_hair_picker.hide()
 	head.add_child(_guide_hair_picker)
+	_baked_guide_button = _button(head, "Otevřít prohlížečovou verzi LOD0",
+		func(): _open_path(_baked_guide_path))
+	_baked_guide_button.hide()
 	_head_xray = CheckButton.new()
 	_head_xray.text = "Rentgen kostry"
 	_head_xray.disabled = true
@@ -2021,6 +2026,17 @@ func _refresh_guide_hair_picker() -> void:
 		if id == model.guide_hair_preset:
 			selected = index
 	_guide_hair_picker.select(selected)
+
+
+func _update_baked_guide_button() -> void:
+	_baked_guide_path = ""
+	var name := _path.get_file().get_basename().to_lower()
+	if stage.model and not stage.model.baked_guide_preview and (
+			name == "brad_pitt_1419_guide_clump" or name.begins_with("hlava2_stredni_guide_lod")):
+		var sibling := _path.get_base_dir().path_join("hlava2_stredni_guide_lod0_prohlizec.glb")
+		if sibling != _path and FileAccess.file_exists(sibling):
+			_baked_guide_path = sibling
+	_baked_guide_button.visible = not _baked_guide_path.is_empty()
 
 
 func _choose_guide_hair_preset(index: int) -> void:
@@ -2748,6 +2764,7 @@ func _load_model(path: String, keep_lod_family := false, manifest: RefCounted = 
 	if previous_hair_preset is String:
 		importer.select_guide_hair_preset(previous_hair_preset)
 	_refresh_guide_hair_picker()
+	_update_baked_guide_button()
 	_head_xray.disabled = stage._skeletons.is_empty()
 	_texture_directory = texture_directory
 	_textures_button.disabled = not path.get_extension().to_lower() in ["glb", "gltf"]

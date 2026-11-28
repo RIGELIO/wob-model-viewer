@@ -6,6 +6,7 @@ const GameMaterials = preload("res://game_materials.gd")
 const TextureSearch = preload("res://texture_search.gd")
 const GUIDE_HAIR_PALETTE := "barvy_vlasu.json"
 const DEFAULT_GUIDE_HAIR_PRESET := "stredni_hneda_orisek"
+const BAKED_GUIDE_SLOTS := ["mat_vlasy_pbr", "mat_vousy_pbr", "mat_strniste_pbr"]
 const VEHICLE_DIR := "res://production/vehicles/"
 const SHADER_DIR := "res://production/shaders/"
 const TEXTURE_DIR := "res://production/textures/"
@@ -58,6 +59,7 @@ var vehicle: RefCounted
 var vehicle_state := ""
 var guide_hair_palette: Dictionary[String, Dictionary]
 var guide_hair_preset := ""
+var baked_guide_preview := false
 var _guide_hair_materials: Dictionary[ShaderMaterial, Dictionary]
 var texture_directory := ""
 var _pairs: Dictionary
@@ -220,6 +222,8 @@ func prepare_model(path: String, manifest: RefCounted = null) -> String:
 				node_groups[mesh_index] = []
 			node_groups[mesh_index].append(node_index)
 	_short_catalog = has_catalog_head and has_short_hair
+	baked_guide_preview = _guide_catalog and _has_baked_guide_materials(original, mat_defs)
+	var needs_guide_companions := false
 	for mesh_index: int in node_groups:
 		var mesh_def: Variant = mesh_defs[mesh_index]
 		if not mesh_def is Dictionary or not mesh_def.get("primitives", []) is Array:
@@ -238,7 +242,14 @@ func prepare_model(path: String, manifest: RefCounted = null) -> String:
 			var semantics := {}
 			for node_index: int in node_groups[mesh_index]:
 				var node_name := str(nodes[node_index].get("name", mesh_def.get("name", "Síť")))
-				var profile := _profile(node_name, tag, surface)
+				var use_embedded: bool = baked_guide_preview and mat_index >= 0 and mat_index < mat_defs.size() \
+					and mat_defs[mat_index] is Dictionary and not _sidecar.has("%s:%d" % [node_name, surface])
+				var profile: Dictionary
+				if use_embedded:
+					profile = {"embedded": true, "color": "COLOR_0", "shader": "", "atlas": "", "textures": {}}
+				else:
+					profile = _profile(node_name, tag, surface)
+					needs_guide_companions = needs_guide_companions or _guide_catalog
 				if vehicle and tag == vehicle.object_id:
 					profile["shader"] = "vuz"
 				profile["attributes"] = attrs
@@ -272,16 +283,48 @@ func prepare_model(path: String, manifest: RefCounted = null) -> String:
 	GLTFDocument.unregister_gltf_document_extension(source_nodes)
 	if result != OK:
 		return tr("Godot model nenačetl (%s).") % error_string(result)
+	if baked_guide_preview:
+		# The stubble shell blends into the skin. Keep the depth prepass
+		# for the layered hair cards so their overlap stays ordered.
+		var imported := _state.get_materials()
+		for index in mini(imported.size(), mat_defs.size()):
+			if imported[index] is BaseMaterial3D and mat_defs[index] is Dictionary \
+					and str(mat_defs[index].get("name", "")).to_lower() == "mat_strniste_pbr" \
+					and mat_defs[index].get("alphaMode") == "BLEND":
+				imported[index].transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	load_timings["gltf"] = Time.get_ticks_msec() - started
 	started = Time.get_ticks_msec()
 	report_load(LoadPhase.TEXTURES)
-	if _guide_catalog or _short_catalog:
+	if needs_guide_companions or _short_catalog:
 		_prepare_catalog_companions()
 	load_timings["companion"] = Time.get_ticks_msec() - started
 	started = Time.get_ticks_msec()
 	_prepare_external_images()
 	load_timings["textures"] = Time.get_ticks_msec() - started
 	return ""
+
+
+static func _has_baked_guide_materials(document: Dictionary, materials: Array) -> bool:
+	var textures: Variant = document.get("textures", [])
+	var images: Variant = document.get("images", [])
+	if not textures is Array or not images is Array:
+		return false
+	var found := {}
+	for material: Variant in materials:
+		if not material is Dictionary:
+			continue
+		var name := str(material.get("name", "")).to_lower()
+		var pbr: Variant = material.get("pbrMetallicRoughness")
+		if not name in BAKED_GUIDE_SLOTS or not pbr is Dictionary:
+			continue
+		var base: Variant = pbr.get("baseColorTexture")
+		var index := int(base.get("index", -1)) if base is Dictionary else -1
+		if index < 0 or index >= textures.size() or not textures[index] is Dictionary:
+			continue
+		var image := int(textures[index].get("source", -1))
+		if image >= 0 and image < images.size() and images[image] is Dictionary and images[image].has("bufferView"):
+			found[name] = true
+	return found.size() == BAKED_GUIDE_SLOTS.size()
 
 
 static func _has_zero_scale(nodes: Array) -> bool:
@@ -461,6 +504,13 @@ func _bind_scene(node: Node) -> void:
 		var node_index := _node_index(node)
 		for surface: int in range(node.mesh.get_surface_count()):
 			var profile: Dictionary = _pairs.get(Vector2i(node_index, surface), {})
+			if profile.get("embedded", false):
+				var material := node.mesh.surface_get_material(surface) as BaseMaterial3D
+				if material and profile.attributes.has("COLOR_0"):
+					material.vertex_color_use_as_albedo = true
+				var material_name: String = profile.material_name
+				counts[material_name] = int(counts.get(material_name, 0)) + 1
+				continue
 			if not _bind_game(node, surface, str(profile.get("material_name", ""))) and not profile.is_empty():
 				_bind(node, surface, profile)
 		if node_index < 0:
