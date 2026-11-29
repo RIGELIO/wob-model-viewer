@@ -2,17 +2,19 @@
 
 [English guide](README.md) · [Podrobný tutoriál](docs/tutorial.cs.md) · [Podpořit vývoj](docs/support.md) · [Wars of Bohemia](https://warsofbohemia.com/)
 
-Offline desktopový prohlížeč GLB, glTF, FBX, OBJ, STL a 3MF pro kontrolu geometrie, materiálů a animací. Podporuje původní shadery postav a sdílené atlasy Wars of Bohemia.
+WoB Model Viewer je bezplatný offline prohlížeč 3D modelů pro Windows a Linux. Otevře GLB, glTF, FBX, OBJ, STL a 3MF pro kontrolu geometrie, materiálů a animací. S místním Blenderem umí zobrazit náhled nebo vykreslit scénu .blend. Podporuje původní shadery postav a sdílené atlasy Wars of Bohemia.
 
 ## Novinky ve verzi 1.5.10
 
+- **Render scény Blenderu** zobrazí výstup aktivní kamery s původním osvětlením, materiály a barevným profilem. Otevřenou scénu .blend lze prohlížet i v orbitálním náhledu.
+- **Protokoly o chybách** se ukládají místně. **Nápověda → Nahlásit chybu…** otevře protokol a připraví e-mail k ručnímu odeslání.
 - **Test pohybu** používá WASD, Shift, mezerník a C. Klipy přiřadíš v nabídce Animace nebo pravým kliknutím ve stromu scény.
 - **Náhled jako ve hře** používá herní dvojici shaderů a nastavení ukázky Hlava č. 2. Osvětlení nabízí ruční režim, odlesky a předvolby.
 - Záložka Hlava nabízí [Portrétní světlo](docs/tutorial.cs.md) pro zapečený náhled Guide Clump.
 - Viewer rozpozná samostatný GLB i glTF s externími texturami. Vlasové karty zachovávají prahy průhlednosti a strniště plynulý přechod.
 - Produkční LOD používá původní shadery a datové atlasy. V záložce Hlava lze přepínat dostupné barvy vlasů a otevřít zapečený náhled.
 
-[Přehled změn](docs/releases/1.5.10.md#česky) · [Předchozí snímky](docs/releases/1.5.9.md)
+**[Stáhnout 1.5.10](https://github.com/RIGELIO/wob-model-viewer/releases/tag/v1.5.10)** · [Přehled změn](docs/releases/1.5.10.md#česky) · [Galerie a GIFy](#galerie)
 
 ## Den a noc
 
@@ -34,7 +36,7 @@ Pro aktualizaci ve Windows stáhni a spusť novější instalátor. Rozpozná re
 
 ## První kroky
 
-Od verze 1.5.2 zobrazí záložka **ⓘ** vedle osvětlení údaje o výběru ve stromu scény. **Ctrl+T** otevře terminál prohlížeče. Seznam příkazů vrátí `help`. [Tutoriál](docs/tutorial.cs.md)
+Záložka **ⓘ** zobrazí údaje o výběru ve stromu scény a umožní je vyexportovat jako JSON nebo CSV. **Ctrl+T** otevře terminál prohlížeče. Seznam příkazů vrátí `help`. [Tutoriál](docs/tutorial.cs.md)
 
 V nabídce **Nápověda → Průvodce krok za krokem** je šest lekcí. Nabídky **Pohled** a **Animace** zpřístupňují ovládání. Nastavení přehrávání, materiálů, osvětlení a zobrazení najdeš vpravo v inspektoru. Vlevo je strom scény s viditelností sítí a výběrem materiálů, kostry a klipů. Časová osa dole obsahuje krok zpět, přehrávání, krok vpřed, rychlost a smyčku.
 
