@@ -2,17 +2,19 @@
 
 [Český návod](README.cs.md) · [Step-by-step tutorial](docs/tutorial.en.md) · [Support development](docs/support.md) · [Wars of Bohemia](https://warsofbohemia.com/)
 
-WoB Model Viewer is an offline desktop viewer for GLB, glTF, FBX, OBJ, STL and 3MF models. It helps you inspect geometry, materials and animations, with support for original Wars of Bohemia character shaders and shared atlases.
+WoB Model Viewer is a free, offline 3D model viewer for Windows and Linux. Open GLB, glTF, FBX, OBJ, STL and 3MF to inspect geometry, materials and animations. Use a local Blender installation to preview or render .blend scenes. The viewer supports original Wars of Bohemia character shaders and shared atlases.
 
 ## New in 1.5.10
 
+- **Blender scene render** displays the output of the active camera with the original scene lighting, materials and color profile. Open a .blend file for an orbitable preview.
+- **Crash reports** are saved locally. **Help → Report an issue…** opens the log and prepares an email for you to send.
 - **Movement test** uses WASD, Shift, Space, and C. Assign clips from the Animation menu or right-click a clip in the scene tree.
 - **Preview as in game** uses the Head 2 scene's shader pair and lighting. The Lighting tab adds manual mode, reflection controls and presets.
 - The Head tab offers [Portrait Lighting](docs/tutorial.en.md) for the baked Guide Clump preview.
 - The viewer recognizes both the self-contained GLB and the glTF with companion textures. Hair cards retain their alpha cutoffs, and the stubble retains smooth blending.
 - The production LOD still uses the original shaders and data atlases. Use the Head tab to switch between the available hair colors and open the baked preview.
 
-[Release notes](docs/releases/1.5.10.md) · [Previous screenshots](docs/releases/1.5.9.md)
+**[Download 1.5.10](https://github.com/RIGELIO/wob-model-viewer/releases/tag/v1.5.10)** · [Release notes](docs/releases/1.5.10.md) · [Gallery and GIFs](#gallery)
 
 ## Day and night
 
@@ -34,7 +36,7 @@ To update on Windows, download and run the newer setup. It detects the registere
 
 ## Learn the viewer
 
-Since 1.5.2, **ⓘ** beside Lighting reports the current Scene tree selection. Use **Ctrl+T** to open the Viewer Terminal and type `help` for commands. The [tutorial](docs/tutorial.en.md) covers both the in-app terminal and batch jobs.
+**ⓘ** reports the current Scene tree selection and exports its details as JSON or CSV. Use **Ctrl+T** to open the Viewer Terminal and type `help` for commands. The [tutorial](docs/tutorial.en.md) covers both the in-app terminal and batch jobs.
 
 Open **Help → Step-by-step Guide** for six interactive lessons. The **View** and **Animation** menus open the relevant controls. The inspector on the right contains playback settings, materials, lighting and display. Use the Scene tree on the left to show or hide meshes and select materials, skeletons and clips. The bottom timeline has previous frame, play, next frame, speed and loop controls.
 
